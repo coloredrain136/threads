@@ -38,7 +38,9 @@ export function cleanSector(x) {
 }
 // Saved list wins; any default sector missing from it is added back (ids are permanent, nothing gets lost).
 export function sectorList(saved) {
-  const list = (Array.isArray(saved?.list) ? saved.list : []).map(cleanSector).filter(Boolean);
+  // A saved default sector missing a field (say an empty context doc) keeps the default's value for it.
+  const def = (x) => { const d = SECTOR_DEFAULTS.find((y) => y.id === x?.id); if (!d) return x; const o = { ...d, ...x }; for (const k of ['icon', 'claude_project', 'context_doc', 'instructions']) if (!str(o[k], 9)) o[k] = d[k]; return o; };
+  const list = (Array.isArray(saved?.list) ? saved.list : []).map(def).map(cleanSector).filter(Boolean);
   const ids = new Set(list.map((s) => s.id));
   for (const d of SECTOR_DEFAULTS) if (!ids.has(d.id)) list.push(cleanSector(d));
   return list.slice(0, 20);

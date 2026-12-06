@@ -120,9 +120,9 @@ export async function loadAll() {
   ]);
   return { sections, chats, settings: Object.fromEntries(settings.map((r) => [r.id, r.value])) };
 }
-const docOf = (s) => (s?.doc && typeof s.doc === 'object' ? s.doc : {});
-const sysOf = (s) => docOf(s).system || null;
-const slugOf = (s) => docOf(s).sync?.slug || String(s.name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const docOf = (s) => (s?.doc && typeof s.doc === 'object' ? s.doc : {});
+export const sysOf = (s) => docOf(s).system || null;
+export const slugOf = (s) => docOf(s).sync?.slug || String(s.name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export async function applySync(j, source = 'connector') {
   if (!j || typeof j !== 'object') throw bad('Expected a threads_sync object.');
@@ -280,7 +280,7 @@ export async function applySync(j, source = 'connector') {
 }
 
 // Project by slug, name or old name (threads-41: aliases), for the one-project tools.
-function findProject(projects, project) {
+export function findProject(projects, project) {
   const key = String(project || '').trim().toLowerCase(), dash = key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   if (!key) return null;
   return projects.find((x) => slugOf(x) === key || x.name.toLowerCase() === key || slugOf(x) === dash)
@@ -340,7 +340,7 @@ export async function status(projectName) {
     const d = docOf(s), sy = d.sync || {};
     return { name: s.name, slug: slugOf(s), tier: normTier(s.status), status: d.status || null, build: sy.build || null, deployed: sy.deployed ?? null,
       now: d.now || null, next: d.next || null, next_owner: sy.next_owner || null, current_chat: sy.current_chat || null, updates_in_chat: sy.updates_in_chat ?? null,
-      synced_at: sy.synced_at || null, sector: secName(s), ...(docOf(s).aliases?.length ? { aliases: docOf(s).aliases } : {}), gaps: (sy.gaps || []).map((g) => g.text), plans: (d.plans || []).length,
+      synced_at: sy.synced_at || null, sector: secName(s), ...((docOf(s).ai_updates || []).some((u) => !u.picked) ? { ai_updates_waiting: (docOf(s).ai_updates || []).filter((u) => !u.picked).length } : {}), ...(docOf(s).aliases?.length ? { aliases: docOf(s).aliases } : {}), gaps: (sy.gaps || []).map((g) => g.text), plans: (d.plans || []).length,
       ...(d.parent ? { parent: d.parent } : {}), ...(projects.some((x) => docOf(x).parent === slugOf(s)) ? { sub_projects: projects.filter((x) => docOf(x).parent === slugOf(s)).map((x) => x.name) } : {}) };
   };
   if (projectName && !one) return { error: `No project called "${projectName}". Projects: ${projects.map((s) => s.name).join(', ')}` };

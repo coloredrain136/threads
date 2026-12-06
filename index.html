@@ -1034,6 +1034,10 @@ html[data-theme="graphite"] .hero2{background:#17181b}
 .dk-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0;background:var(--ink-3)}
 .dk-dot.ok{background:#3ecf8e}.dk-dot.warn{background:#f5b84a}.dk-dot.bad{background:#f2545b}
 .dk-more{flex:none;height:32px;padding:0 12px;border-radius:9px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:13px;font-weight:600;color:var(--ink-2)}
+.aiu{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin:0 0 8px}.aiu.done{opacity:.7}
+.aiu-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aiu-h .aiu-pick,.aiu-h .aiu-ok{margin-left:auto}
+.aiu-d{margin:6px 0 0;font-size:14.5px;line-height:1.4}.aiu-x{margin:4px 0 0;font-size:13px;line-height:1.4}
+.dk-aiu{display:block;width:100%;text-align:left;border:1px solid rgba(242,196,109,.45);background:rgba(242,196,109,.1);color:var(--ink);border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600;margin:0 0 10px}
 .dk-next{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.06);border-radius:13px;padding:10px 12px}
 .dk-next small{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--ink-3)}
 .dk-next.mine small{color:#f5b84a}
@@ -1156,7 +1160,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-41'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-42'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1879,6 +1883,7 @@ function ymDone(id, el) {
 }
 // Guide (threads-30): how every part of Threads works, with a small picture of each. The ? on any section opens its part.
 const GUIDE = [
+  ['aiu', '🤖', 'AI Updates', 'What another AI (Gemini, ChatGPT, Muse, or Claude in another project) got done on this project, saved through the Threads connector. Claude picks these up before new work. Tap Picked Up once it\'s handled; picked-up ones fold away underneath.', ['Waiting', 'Picked Up']],
   ['home', '🏠', 'Home', 'Two lists: what\'s waiting on you, then everything you\'re building. If it isn\'t on Home, it doesn\'t need you right now.', ['Waiting on You', 'Building']],
   ['now', '🔨', 'Building Now', 'The top of Home: what you\'re actively building. A project shows up by itself when a build chat updated it in the last 12 hours, and you can pin anything else (⋯ → Pin to Building Now). × unpins it, or hides an automatic one until its next build.', ['Auto', 'Pinned', '×']],
   ['waiting', '⏳', 'Waiting on You', 'Every next step that\'s yours from Building projects, one row per project (Shipped projects only show up here if their site is down) (anything else on that project shows as a small line under it). Sub-projects sit under their parent. Sites that are down come first, then Tidy Up suggestions, then your to-dos, oldest first. Tap Done when you\'ve done your part: it becomes Claude\'s turn.', ['Down', 'Tidy Up', 'Done']],
@@ -2752,6 +2757,7 @@ function deckCard(s, inSheet) {
     <div class="dk-h">${gIcon(s)}<div class="dk-n"><b>${esc(s.name)}</b><small><i class="dk-dot ${up[0]}"></i>${up[1]}${sy.build ? ` · ${esc(sy.build)}` : ''}${par ? ` · in ${esc(par.name)}` : ''}</small></div>
       <div class="dk-lks">${lk('github', 'GitHub')}${lk('vercel', 'Vercel')}${lk('supabase', 'Supabase')}</div>
       ${inSheet ? '' : `<button class="dk-more" data-act="proj" data-id="${s.id}" data-proj="${s.id}" title="Everything about ${esc(s.name)}">More</button>`}</div>
+    ${aiWaiting(s).length ? `<button class="dk-aiu" data-act="proj" data-id="${s.id}" data-proj="${s.id}">🤖 ${aiWaiting(s).length} AI Update${aiWaiting(s).length === 1 ? '' : 's'} Waiting · from ${esc([...new Set(aiWaiting(s).map((u) => AI_NAME[u.ai] || 'AI'))].join(', '))}</button>` : ''}
     ${d.next ? `<div class="dk-next ${mine ? 'mine' : 'claude'}"><small>${mine ? 'NEXT · YOUR MOVE' : "NEXT · CLAUDE'S MOVE"}</small><p>${esc(youify(d.next))}</p></div>` : ''}
     ${d.now ? `<p class="dk-now"><span>Now · </span>${esc(youify(d.now))}</p>` : ''}
     ${tm ? `<div class="dk-tl${tlLate(tm) ? ' late' : ''}">🗓️ ${esc(tm.text)} · ${esc(tlWhen(tm))}</div>` : ''}
@@ -2954,7 +2960,29 @@ const CHECKS = [
 ];
 // Project page (threads-30, full redesign): a glass hero tinted with the project's color, one row of main actions
 // (the rest in ⋯), then tiles: Next Step, Plans, Chats, Docs, Links, Health, Builds, Setup. Every tile has a ? that opens the Guide.
-const TILE_I = { time: '🗓️', subs: '🪆', next: '🎯', plans: '📌', chats: '💬', docs: '📄', links: '🔗', health: '🩺', builds: '🧱', setup: '🛠️' };
+const TILE_I = { aiu: '🤖', time: '🗓️', subs: '🪆', next: '🎯', plans: '📌', chats: '💬', docs: '📄', links: '🔗', health: '🩺', builds: '🧱', setup: '🛠️' };
+// AI Updates (threads-42): what another AI did on a project, written through the connector's threads_write_update.
+const AI_NAME = { claude: 'Claude', muse: 'Muse', gemini: 'Gemini', chatgpt: 'ChatGPT', other: 'Another AI' };
+const aiUpdates = (s) => (Array.isArray(docOf(s).ai_updates) ? docOf(s).ai_updates : []);
+const aiWaiting = (s) => aiUpdates(s).filter((u) => !u.picked);
+function aiRow(s, u) {
+  return `<div class="aiu${u.picked ? ' done' : ''}"><div class="aiu-h"><span class="tagx aiu-ai">${esc(AI_NAME[u.ai] || 'AI')}</span><small class="muted">${u.at ? esc(ago(u.at)) : ''}</small>
+    ${u.picked ? '<small class="muted aiu-ok">✓ Picked Up</small>' : `<button class="act aiu-pick" data-act="aiu-pick" data-id="${s.id}" data-uid="${esc(u.id)}">${ICON.check}Picked Up</button>`}</div>
+    <p class="aiu-d">${esc(u.done)}</p>${u.next ? `<p class="aiu-x"><b>Next · </b>${esc(youify(u.next))}</p>` : ''}${u.notes ? `<p class="aiu-x muted">${esc(u.notes)}</p>` : ''}</div>`;
+}
+function aiTile(s) {
+  const all = aiUpdates(s), w = all.filter((u) => !u.picked), old = all.filter((u) => u.picked);
+  if (!all.length) return '';
+  return tile('aiu', 'AI Updates', `${w.length ? w.map((u) => aiRow(s, u)).join('') : '<p class="muted">Nothing waiting. Claude picked everything up.</p>'}
+    ${old.length ? `<details class="tile-more" data-det="pj-aiu"${S.openDet.has('pj-aiu') ? ' open' : ''}><summary>${ICON.chev}${old.length} Picked Up</summary>${old.slice(0, 10).map((u) => aiRow(s, u)).join('')}</details>` : ''}`,
+    w.length ? `<span class="tagx warn">${w.length} Waiting</span>` : '', ' t-wide');
+}
+function aiPick(id, uid) {
+  const s = secById(id); if (!s) return;
+  const before = aiUpdates(s).map((u) => ({ ...u }));
+  setDoc(s, { ai_updates: aiUpdates(s).map((u) => (u.id === uid ? { ...u, picked: true, picked_at: nowISO() } : u)) }, true);
+  renderContent(); toastUndo('Marked Picked Up', () => { setDoc(s, { ai_updates: before }, true); renderContent(); });
+}
 function tile(k, title, body, extra = '', cls = '') {
   return `<section class="tile glass${cls}" data-tile="${k}"><div class="tile-h"><span class="tile-i">${TILE_I[k] || ''}</span><h3>${title}</h3>${extra}<button class="qbtn" data-act="guide" data-k="${k}" aria-label="How ${title} works" title="How this works">?</button></div><div class="tile-b">${body}</div></section>`;
 }
@@ -3026,7 +3054,7 @@ function projectHTML(s) {
   const sub = allSubs(s);
   const subsT = sub.length ? tile('subs', 'Sub-projects', `<div class="plist">${sub.map((x) => { const sx = syncOf(x);
     return `<button class="prow${depthOf(x) - depthOf(s) > 1 ? ' sub' : ''}${colorCls(colorOf(x))}" data-act="proj" data-id="${x.id}">${gIcon(x)}<span class="prow-t"><b>${esc(x.name)}</b><span>${esc([TIER_NAME[tierOf(x)], sx.build].filter(Boolean).join(' · '))}</span></span>${downChip(x)}</button>`; }).join('')}</div>`, `<small class="muted">${sub.length}</small>`, ' t-wide') : '';
-  return `<div class="page pj2 pj3${colorCls(colorOf(s))}">${hero}${longBar(s, h)}<div class="tiles">${next}${docsT}${plans}${builds}${subsT}</div>
+  return `<div class="page pj2 pj3${colorCls(colorOf(s))}">${hero}${longBar(s, h)}<div class="tiles">${aiWaiting(s).length ? aiTile(s) : ''}${next}${docsT}${plans}${builds}${subsT}${aiWaiting(s).length ? '' : aiTile(s)}</div>
     <div class="pfolds">${timeF}${chatsF}${linksF}${healthF}${setupF}</div></div>`;
 }
 function openPlanView(id, pid) {
@@ -4567,6 +4595,7 @@ const A = {
   'plan-save': (el) => savePlanLocal(el.dataset.id),
   'plan-done': (el) => { closeSheet(); planDone(el.dataset.id, el.dataset.pid); },
   'plan-view': (el) => openPlanView(el.dataset.id, el.dataset.pid),
+  'aiu-pick': (el) => aiPick(el.dataset.id, el.dataset.uid),
   'all-claude': () => { S.allClaude = !S.allClaude; renderContent(); },
   'ym-done': (el) => ymDone(el.dataset.id, el),
   'live-ignore': (el) => { const x = secById(el.dataset.id), v = liveOf(x)?.version; if (x && v) { setDoc(x, { live_ignore: v }, true); toast(`Hidden until ${x.name}'s live version changes`); } },

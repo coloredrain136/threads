@@ -5,6 +5,7 @@
 import { safeEqual, body } from './_lib/auth.js';
 import { applySync, status, savePlan, moveTier } from './_lib/apply.js';
 import { syncDocs } from './_lib/docs.js';
+import { getRegistry, getContext, writeUpdate, logSession } from './_lib/hub.js';
 import { APP_VERSION } from './_lib/version.js';
 
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -17,6 +18,7 @@ const INSTRUCTIONS = `Threads is Joe's dashboard for his Builds projects. Keep i
 - Sub-projects: a project can sit under a parent project (two levels at most: Build Screen is under Phone Setup; Pocket and Remember This are under Build Screen). If a sync finds a project or chat that looks like it belongs under another project, ask Joe which project is the parent and recommend one; only after he confirms, send "parent" (the parent's slug) on that project.
 - Inbox: in a sync, a chat you're sure about gets "project" (or "folder": general / ideas / shortcuts) and is filed automatically. A chat you're unsure about gets "home" (a project name or folder) plus a short "home_why", so Joe can file it with one tap in Threads → Inbox. Only the naming is left to Joe.
 - When Joe brings up an idea for a project outside that project's current build chat, ask whether he's working on it now or saving it for later. For later, save it with threads_save_plan (it lands in the project's Plans and goes into the next build chat's handoff).
+- Threads Hub (threads-42): Threads is Joe's one brain across sectors (Builds, Liftoff, Personal, Money). Before working, pull context with threads_get_context (a project, or a sector). If a project has AI updates waiting, pick them up first. When another AI's work (or yours outside a Builds build chat) finishes something on a project, save it with threads_write_update. Log each working session once with threads_log_session (write_update already logs one, so don't do both for the same work). threads_get_registry lists the sectors, their Claude project instructions and their projects.
 Never send passwords, API keys, tokens or env var values. Env vars are names only.`;
 
 const s = (description, extra = {}) => ({ type: 'string', description, ...extra });
@@ -95,6 +97,39 @@ const TOOLS = [
     annotations: { title: 'Sync Builds Docs into Threads', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
+    name: 'threads_get_registry',
+    title: 'Read the Threads Hub Registry',
+    description: 'List Joe\'s sectors (Builds, Liftoff, Personal, Money; old names included), each with its Claude project, instructions, rules, context doc path and its projects (archived left out). Read-only.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { title: 'Read the Threads Hub Registry', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'threads_get_context',
+    title: 'Get Context from Threads',
+    description: 'Get the context to work with before helping Joe: pass a sector (Builds, Liftoff, Personal, Money, or an old name) for its context doc, rules and projects; or a project (name, slug or old name) for its status, plans, doc paths, waiting AI updates and its sector\'s context doc. Read-only. Call it at the start of a session.',
+    inputSchema: { type: 'object', properties: { sector: s('Sector name or id, e.g. "Money".'), project: s('Project name or slug, e.g. "Ledger". Takes priority over sector.') } },
+    annotations: { title: 'Get Context from Threads', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'threads_write_update',
+    title: 'Write an AI Update to a Project',
+    description: 'Save what an AI got done on a project so Claude (or Joe) can pick it up: shows on the project page in Threads as an AI Update. Use it when work happened outside the project\'s build chat (Gemini, ChatGPT pasted back, Muse, or a Claude chat in another project). Also logs the session, so don\'t call threads_log_session for the same work. Not needed after a normal build (threads_update_project covers that).',
+    inputSchema: { type: 'object', required: ['project', 'ai', 'done'], properties: {
+      project: s('Project name or slug.'), ai: s('Which AI did the work: Claude, Muse, Gemini or ChatGPT.'),
+      done: s('What got done, one or two plain sentences.'), next: s('Optional: what\'s left.'), notes: s('Optional: anything Claude needs to know to pick it up.') } },
+    annotations: { title: 'Write an AI Update to a Project', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'threads_log_session',
+    title: 'Log an AI Session',
+    description: 'Log one AI working session for Joe\'s AI Usage tab: which AI, which sector and/or project, and a one-line task. Call it once per session (not per message). Skip it when threads_write_update already logged the same work.',
+    inputSchema: { type: 'object', required: ['ai', 'task'], properties: {
+      ai: s('Claude, Muse, Gemini or ChatGPT.'), sector: s('Optional: Builds, Liftoff, Personal or Money (worked out from the project when left out).'),
+      project: s('Optional: project name or slug.'), task: s('One line: what the session was for (under 120 characters).'),
+      kind: s('Optional kind of task.', { enum: ['build', 'scope', 'question', 'lookup', 'writing', 'research', 'planning', 'other'] }) } },
+    annotations: { title: 'Log an AI Session', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
     name: 'threads_status',
     title: 'Read Threads Status',
     description: 'Read where Joe\'s Builds projects stand in Threads: tier (Building, Shipped, On Hold, Backlog, Archived; Joe moves tiers himself in the app), status, latest build, deployed, now/next, current chat, gaps. Pass a project name for its details, saved plans, links, recent builds and chat links.',
@@ -107,6 +142,10 @@ const text = (obj, isError) => ({ content: [{ type: 'text', text: typeof obj ===
 
 async function callTool(name, args = {}) {
   if (name === 'threads_status') return text(await status(args.project));
+  if (name === 'threads_get_registry') return text(await getRegistry());
+  if (name === 'threads_get_context') { const r = await getContext(args); return text(r.error || r, !!r.error); }
+  if (name === 'threads_write_update') { const r = await writeUpdate(args); return text(r.error ? r.error : { ...r, note: `Saved as an AI Update on ${r.project} in Threads. Tell Joe in one line.` }, !!r.error); }
+  if (name === 'threads_log_session') return text(await logSession(args));
   if (name === 'threads_sync_docs') return text({ ...(await syncDocs(args)), note: 'Docs are in Threads (More → Docs, and each project page). Tell Joe in one line.' });
   if (name === 'threads_save_plan') {
     const r = await savePlan(args);

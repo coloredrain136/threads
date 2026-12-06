@@ -61,6 +61,10 @@ export function cleanDoc(d) {
   // Sector registry (threads-41): the project's sector id (none = Builds) and its old names (rename-safe lookups).
   if ('sector' in d) { const x = str(d.sector, 40).toLowerCase().replace(/[^a-z0-9-]/g, ''); if (x) o.sector = x; }
   if ('aliases' in d) { const a = list(d.aliases, 12).map((x) => str(x, 80)).filter(Boolean); if (a.length) o.aliases = [...new Set(a)]; }
+  // AI Updates (threads-42): what another AI did on this project, for Claude to pick up.
+  if ('ai_updates' in d) o.ai_updates = list(d.ai_updates, 30).map((u) => ({ id: str(u?.id, 40).replace(/[^a-z0-9-]/gi, ''), at: iso(u?.at) || null,
+    ai: ['claude', 'muse', 'gemini', 'chatgpt', 'other'].includes(u?.ai) ? u.ai : 'other', done: str(u?.done, 600), next: str(u?.next, 400), notes: str(u?.notes, 1200),
+    ...(u?.picked ? { picked: true, picked_at: iso(u?.picked_at) || null } : {}) })).filter((u) => u.id && u.done);
   // Timeline (threads-36): optional dated milestones. date YYYY-MM-DD, time HH:MM (optional), done.
   if ('timeline' in d) o.timeline = cleanTimeline(d.timeline);
   // Building Now (threads-36): pinned by Joe, or an auto entry hidden until the next build.
