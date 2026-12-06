@@ -1037,6 +1037,7 @@ html[data-theme="graphite"] .hero2{background:#17181b}
 .aiu{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin:0 0 8px}.aiu.done{opacity:.7}
 .aiu-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aiu-h .aiu-pick,.aiu-h .aiu-ok{margin-left:auto}
 .aiu-d{margin:6px 0 0;font-size:14.5px;line-height:1.4}.aiu-x{margin:4px 0 0;font-size:13px;line-height:1.4}
+.sec-ai{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.sec-ai .btn{flex:1 1 140px}
 .dk-aiu{display:block;width:100%;text-align:left;border:1px solid rgba(242,196,109,.45);background:rgba(242,196,109,.1);color:var(--ink);border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600;margin:0 0 10px}
 .dk-next{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.06);border-radius:13px;padding:10px 12px}
 .dk-next small{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--ink-3)}
@@ -1160,7 +1161,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-42'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-43'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -2977,6 +2978,84 @@ function aiTile(s) {
     ${old.length ? `<details class="tile-more" data-det="pj-aiu"${S.openDet.has('pj-aiu') ? ' open' : ''}><summary>${ICON.chev}${old.length} Picked Up</summary>${old.slice(0, 10).map((u) => aiRow(s, u)).join('')}</details>` : ''}`,
     w.length ? `<span class="tagx warn">${w.length} Waiting</span>` : '', ' t-wide');
 }
+// Copy for AI / Paste Update (threads-43, Threads Hub 1.4): the way into Threads for AIs without the connector (ChatGPT free, Gemini if it can't connect).
+const UPDATE_FOOTER = (name) => `---\nWhen you're done, end your answer with this block, filled in, so Joe can paste it back into Threads:\n\nUPDATE FOR THREADS\nProject: ${name}\nAI: <your name, e.g. Gemini or ChatGPT>\nDone: <what got done, one or two sentences>\nNext: <what's left, if anything>\nNotes: <anything Claude needs to know to pick it up>`;
+async function docTextOf(path) {
+  if (!path) return '';
+  try { return (await api(`/api/docs?path=${encodeURIComponent(path)}`)).doc?.content || ''; } catch { return ''; }
+}
+async function copyForAI(kind, id) {
+  let text;
+  if (kind === 'sector') {
+    const x = sectors().find((y) => y.id === id); if (!x) return;
+    const ctx = await docTextOf(x.context_doc), ps = sectorProjects(x.id).filter((p) => tierOf(p) !== 'archived');
+    text = `THREADS CONTEXT: ${x.name} (sector)\nYou're helping Joe. Below is what you need to know for this part of his life. Work from it and don't assume anything it doesn't say.\n\n${ctx || `(The ${x.name} context doc isn't in Threads yet.)`}\n\n## Projects in ${x.name}\n${ps.length ? ps.map((p) => `- ${p.name} (${TIER_NAME[tierOf(p)]})${normDoc(p).now ? `: ${youify(normDoc(p).now)}` : ''}`).join('\n') : '- None yet'}\n\n${UPDATE_FOOTER(`<the project this was about, or ${x.name}>`)}`;
+  } else {
+    const s = secById(id); if (!s) return;
+    const d = normDoc(s), sy = syncOf(s), x = sectorOf(s), ctx = await docTextOf(x.context_doc), w = aiWaiting(s), pl = plansOf(s), tl = tlOf(s).filter((m) => !m.done);
+    text = [`THREADS CONTEXT: ${s.name} (${x.name} sector)`, `You're helping Joe with his project ${s.name}. Below is what you need to know. Work from it and don't assume anything it doesn't say.`, '',
+      ctx || `(The ${x.name} context doc isn't in Threads yet.)`, '', `## Project: ${s.name}`,
+      `Where it stands: ${TIER_NAME[tierOf(s)]}${d.status ? ` · ${d.status}` : ''}${sy.build ? ` · latest build ${sy.build}` : ''}`,
+      d.now ? `Now: ${d.now}` : '', d.next ? `Next: ${d.next}` : '',
+      pl.length ? `Saved plans:\n${pl.map((p) => `- ${p.text || p}`).join('\n')}` : '',
+      tl.length ? `Dates:\n${tl.map((m) => `- ${m.text}${m.date ? ` (${m.date})` : ''}`).join('\n')}` : '',
+      w.length ? `Updates from other AIs not picked up yet:\n${w.map((u) => `- ${AI_NAME[u.ai] || 'AI'}: ${u.done}${u.next ? ` Next: ${u.next}` : ''}`).join('\n')}` : '',
+      '', UPDATE_FOOTER(s.name)].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+  }
+  try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into Gemini or ChatGPT'); } catch { toast("Couldn't copy.", true); }
+}
+// Reads an "UPDATE FOR THREADS" block (markdown, bold labels and code fences are fine). No block → the whole text becomes Done.
+function parseUpdate(raw) {
+  const t = String(raw || '').replace(/\r/g, '').replace(/```[a-z]*\n?/gi, '');
+  const at = t.search(/update\s+for\s+threads/i), body = at >= 0 ? t.slice(at).split('\n').slice(1).join('\n') : t;
+  const out = { found: at >= 0 }, keys = { project: 'project', ai: 'ai', done: 'done', next: 'next', notes: 'notes', note: 'notes' };
+  let cur = null;
+  for (const line of body.split('\n')) {
+    const m = line.replace(/^[\s>*_#-]+/, '').match(/^(project|ai|done|next|notes?)\s*\**\s*:\s*\**\s*(.*)$/i);
+    if (m) { cur = keys[m[1].toLowerCase()]; out[cur] = m[2].replace(/\*+$/, '').trim(); }
+    else if (cur && line.trim()) out[cur] += (out[cur] ? ' ' : '') + line.trim();
+  }
+  if (!out.found && !out.done) out.done = t.trim();
+  for (const k of ['project', 'ai', 'done', 'next', 'notes']) out[k] = String(out[k] || '').replace(/^<.*>$/, '').trim();
+  return out;
+}
+const AI_PICKS = [['gemini', 'Gemini'], ['chatgpt', 'ChatGPT'], ['muse', 'Muse'], ['claude', 'Claude'], ['other', 'Other']];
+const aiOf = (w) => { const k = String(w || '').toLowerCase().replace(/[^a-z]/g, ''); return (AI_PICKS.find(([v]) => v !== 'other' && k.startsWith(v)) || [k === 'gpt' || k === 'openai' ? 'chatgpt' : ''])[0]; };
+function openPasteUpdate(projId, secId) {
+  const ps = projects().filter((p) => !sysOf(p) && tierOf(p) !== 'archived').sort((a, b) => a.name.localeCompare(b.name));
+  S.paste = { projId: projId || '', secId: secId || (projId ? sectorOf(secById(projId))?.id : '') || '' };
+  openSheet(`<h2>Paste Update</h2><p class="muted">Paste what Gemini or ChatGPT gave back. Threads reads the UPDATE FOR THREADS block and fills this in.</p>
+    <textarea class="notes" id="pu-raw" style="min-height:120px" placeholder="UPDATE FOR THREADS&#10;Project: …&#10;Done: …"></textarea>
+    <div class="field"><span>Project</span><select class="inp" id="pu-proj"><option value="">No project (just log the session)</option>${ps.map((p) => `<option value="${p.id}"${p.id === projId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="field"><span>Which AI</span><div class="picker" id="pu-ai">${AI_PICKS.map(([v, l]) => `<button class="pick" data-act="pick" data-v="${v}">${l}</button>`).join('')}</div></div>
+    <label class="field"><span>Done</span><textarea class="notes" id="pu-done" style="min-height:60px" maxlength="600"></textarea></label>
+    <label class="field"><span>Next</span><input class="inp" id="pu-next" maxlength="400" autocomplete="off"></label>
+    <label class="field"><span>Notes for Claude</span><textarea class="notes" id="pu-notes" style="min-height:50px" maxlength="1200"></textarea></label>
+    <p class="err" id="pu-err"></p><button class="btn" data-act="pu-save">Save Update</button>`);
+  $('#pu-raw').addEventListener('input', () => {
+    const u = parseUpdate($('#pu-raw').value);
+    if (u.project) { const s = findProj(u.project); if (s) $('#pu-proj').value = s.id; }
+    const a = aiOf(u.ai); if (a) $$('#pu-ai .pick').forEach((b) => b.classList.toggle('on', b.dataset.v === a));
+    $('#pu-done').value = u.done.slice(0, 600); $('#pu-next').value = u.next.slice(0, 400); $('#pu-notes').value = u.notes.slice(0, 1200);
+    $('#pu-err').textContent = u.found ? '' : "No UPDATE FOR THREADS block found, so the whole text went into Done. Trim it if you like.";
+  });
+}
+// Project by name, slug or old name (same idea as the connector).
+function findProj(w) {
+  const k = String(w || '').trim().toLowerCase(), dash = k.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const ps = projects().filter((p) => !sysOf(p));
+  return ps.find((p) => p.name.toLowerCase() === k || slugOf(p) === k || slugOf(p) === dash) || ps.find((p) => (docOf(p).aliases || []).some((a) => a.toLowerCase() === k)) || null;
+}
+async function savePaste() {
+  const pid = $('#pu-proj').value, ai = val('pu-ai'), done = $('#pu-done').value.trim().slice(0, 600);
+  if (!ai) { $('#pu-err').textContent = 'Pick which AI did it.'; return; }
+  if (!done) { $('#pu-err').textContent = 'Done needs at least a sentence.'; return; }
+  const s = pid ? secById(pid) : null, next = $('#pu-next').value.trim().slice(0, 400), notes = $('#pu-notes').value.trim().slice(0, 1200);
+  if (s) setDoc(s, { ai_updates: [{ id: 'u' + Math.random().toString(36).slice(2, 10), at: nowISO(), ai, done, next, notes }, ...aiUpdates(s)].slice(0, 30) }, true);
+  try { await api('/api/hub', { method: 'POST', body: { op: 'log', ai, project: s ? slugOf(s) : '', sector: s ? '' : S.paste?.secId || '', task: done.split(/[.\n]/)[0].slice(0, 200), kind: 'other' } }); } catch {}
+  closeSheet(); renderContent();
+  toast(s ? `Saved on ${s.name}. Claude picks it up next time` : 'Session logged');
+}
 function aiPick(id, uid) {
   const s = secById(id); if (!s) return;
   const before = aiUpdates(s).map((u) => ({ ...u }));
@@ -3008,7 +3087,8 @@ function projectHTML(s) {
       ${cur ? `<a class="act" href="${esc(linkFor(cur))}"${linkTarget()} data-act="open" data-await="1" data-id="${cur.id}">${ICON.k_chat}Open ${esc(shortName(cur))}</a>` : ''}
       ${tier === 'building' ? `<button class="act" data-act="next-chat" data-id="${s.id}">${ICON.next}Start Next Chat</button>` : ''}
       ${tier === 'shipped' ? `<button class="act pri" data-act="plan-update" data-id="${s.id}">${ICON.redo}Plan an Update</button>` : ''}
-      ${tier === 'building' && sy.deployed === true ? `<button class="act" data-act="mark-shipped" data-id="${s.id}">${ICON.shipped}Mark Shipped</button>` : ''}</div></header>`;
+      ${tier === 'building' && sy.deployed === true ? `<button class="act" data-act="mark-shipped" data-id="${s.id}">${ICON.shipped}Mark Shipped</button>` : ''}
+      <button class="act" data-act="ai-copy" data-id="${s.id}">${ICON.clip}Copy for AI</button><button class="act" data-act="ai-paste" data-id="${s.id}">${ICON.plus}Paste Update</button></div></header>`;
   const mine = sy.next_owner === 'joe', t = nextSince(s);
   const next = tile('next', 'Next Step', d.next ? `<p class="next-big clamp3">${esc(youify(d.next))}</p>
       <div class="next-m"><span class="tagx${mine ? ' warn' : ''}">${mine ? 'Your Move' : claudeTurn(s) ? "Claude's Move" : sy.next_owner === 'claude' ? "Claude's Move" : 'Next'}</span>${t ? `<span class="muted">since ${ageTxt(t)}</span>` : ''}${mine ? `<button class="act pri done" data-act="ym-done" data-id="${s.id}">${ICON.check}Done</button>` : ''}</div>`
@@ -4193,6 +4273,7 @@ function openSettings(page) {
 function openSectors() {
   openSheet(`<button class="ios-back" data-act="settings">${ICON.back || '‹'}Settings</button><h2>Sectors</h2>
     <p class="muted">One per Claude project. Each holds that project's instructions, rules and context doc. Rename any time: old names keep working.</p>
+    <button class="btn ghost" data-act="ai-paste">${ICON.plus}Paste an Update from Another AI</button>
     <div class="ios-group">${sectors().map((x) => { const n = sectorProjects(x.id).length;
       return `<button class="ios-row" data-act="sector-edit" data-id="${esc(x.id)}"><span class="ios-ic" style="background:var(--field)">${esc(x.icon || '🗂️')}</span><span class="ios-t"><b>${esc(x.name)}</b><small class="muted sec-sub">${esc(x.claude_project ? 'Claude project: ' + x.claude_project : 'No Claude project yet')}${x.aliases?.length ? ' · was ' + esc(x.aliases.join(', ')) : ''}</small></span><span class="ios-v">${n} ${n === 1 ? 'Project' : 'Projects'}</span>${ICON.chev}</button>`; }).join('')}</div>`);
 }
@@ -4202,6 +4283,7 @@ function openSectorEdit(id) {
   const ps = sectorProjects(x.id);
   openSheet(`<button class="ios-back" data-act="set-page" data-k="sectors">${ICON.back || '‹'}Sectors</button><h2>${esc(x.icon || '')} ${esc(x.name)}</h2>
     <p class="meta">ID <code>${esc(x.id)}</code> (never changes)</p>
+    <div class="sec-ai"><button class="btn ghost" data-act="ai-copy" data-k="sector" data-id="${esc(x.id)}">${ICON.clip}Copy for AI</button><button class="btn ghost" data-act="ai-paste" data-k="sector" data-id="${esc(x.id)}">${ICON.plus}Paste Update</button></div>
     <label class="field"><span>Name</span><input class="inp" id="sx-name" value="${esc(x.name)}" maxlength="60" autocomplete="off"></label>
     <label class="field"><span>Icon</span><input class="inp" id="sx-icon" value="${esc(x.icon || '')}" maxlength="8" placeholder="One emoji"></label>
     <label class="field"><span>Old Names (comma between them; they still find this sector)</span><input class="inp" id="sx-alias" value="${esc((x.aliases || []).join(', '))}" autocomplete="off"></label>
@@ -4596,6 +4678,9 @@ const A = {
   'plan-done': (el) => { closeSheet(); planDone(el.dataset.id, el.dataset.pid); },
   'plan-view': (el) => openPlanView(el.dataset.id, el.dataset.pid),
   'aiu-pick': (el) => aiPick(el.dataset.id, el.dataset.uid),
+  'ai-copy': (el) => copyForAI(el.dataset.k === 'sector' ? 'sector' : 'project', el.dataset.id),
+  'ai-paste': (el) => el.dataset.k === 'sector' ? openPasteUpdate('', el.dataset.id) : openPasteUpdate(el.dataset.id || '', ''),
+  'pu-save': () => savePaste(),
   'all-claude': () => { S.allClaude = !S.allClaude; renderContent(); },
   'ym-done': (el) => ymDone(el.dataset.id, el),
   'live-ignore': (el) => { const x = secById(el.dataset.id), v = liveOf(x)?.version; if (x && v) { setDoc(x, { live_ignore: v }, true); toast(`Hidden until ${x.name}'s live version changes`); } },
