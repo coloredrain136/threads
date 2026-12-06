@@ -12,7 +12,7 @@ const COLS = {
   settings: ['id', 'value'],
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KINDS = new Set(['chat', 'cowork', 'code', 'project', 'other']);
+const KINDS = new Set(['chat', 'cowork', 'code', 'project', 'other', 'voice']); // voice = Threads Idea (threads-44)
 const COLORS = new Set(['gold', 'coral', 'rose', 'violet', 'blue', 'teal', 'green', 'slate']);
 const bad = (m) => Object.assign(new Error(m), { status: 400 });
 const uuidOrNull = (v, label) => {

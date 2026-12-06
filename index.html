@@ -1037,6 +1037,11 @@ html[data-theme="graphite"] .hero2{background:#17181b}
 .aiu{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin:0 0 8px}.aiu.done{opacity:.7}
 .aiu-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aiu-h .aiu-pick,.aiu-h .aiu-ok{margin-left:auto}
 .aiu-d{margin:6px 0 0;font-size:14.5px;line-height:1.4}.aiu-x{margin:4px 0 0;font-size:13px;line-height:1.4}
+.tagx.voice{background:rgba(242,196,109,.14);color:var(--ink)}
+.mic-btn{display:flex;align-items:center;gap:10px;width:100%;justify-content:center;padding:14px;border-radius:14px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font:inherit;font-size:16px;margin:0 0 10px;cursor:pointer}
+.mic-dot{width:14px;height:14px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 0 rgba(229,72,77,.5)}
+.mic-btn.on .mic-dot{animation:micpulse 1.2s infinite}@keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}100%{box-shadow:0 0 0 12px rgba(229,72,77,0)}}
+@media (prefers-reduced-motion: reduce){.mic-btn.on .mic-dot{animation:none}}
 .sec-ai{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.sec-ai .btn{flex:1 1 140px}
 .dk-aiu{display:block;width:100%;text-align:left;border:1px solid rgba(242,196,109,.45);background:rgba(242,196,109,.1);color:var(--ink);border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600;margin:0 0 10px}
 .dk-next{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.06);border-radius:13px;padding:10px 12px}
@@ -1161,7 +1166,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-43'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-44'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -2120,9 +2125,49 @@ function ideaChat(c) {
   if (!k) return null;
   return S.chats.find((x) => x.id !== c.id && !x.archived_at && x.chat_uuid && (x.kind || 'chat') === 'chat' && slugify(x.name).startsWith(k)) || null;
 }
+// Voice Inbox (threads-44): same title rule as api/_lib/idea.js (change both).
+const IDEA_SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+const IDEA_FILLER = /^(?:(?:um+|uh+|so|okay|ok|alright|all right|hey siri|i have an idea|i've got an idea|idea|new idea|an idea|my idea is|the idea is|what if|i want to|i wanna)[\s,.:-]+)+/i;
+function ideaTitle(text) {
+  const words = String(text || '').replace(/\s+/g, ' ').trim().replace(IDEA_FILLER, '').replace(/[.!?,;:]+$/, '').split(' ').filter(Boolean).slice(0, 7);
+  let t = words.map((w, i) => (i && IDEA_SMALL.has(w.toLowerCase()) ? w.toLowerCase() : /[A-Z]/.test(w.slice(1)) ? w : w[0].toUpperCase() + w.slice(1))).join(' ').replace(/[.!?,;:]+$/, '');
+  if (t.length > 40) t = t.slice(0, 40).replace(/\s+\S*$/, '');
+  return t || 'Voice Idea';
+}
+function openVoiceIdea() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  openSheet(`<h2>🎙️ Say an Idea</h2><p class="muted">${SR ? 'Tap the mic and talk. Tap it again when you\'re done.' : 'Tap in the box, then use the mic on your keyboard.'} It lands in Ideas, tagged Voice.</p>
+    ${SR ? '<button class="mic-btn" data-act="mic" aria-label="Start talking"><span class="mic-dot"></span><b>Tap to Talk</b></button>' : ''}
+    <textarea class="notes" id="vi-text" style="min-height:120px" placeholder="Talk or type the idea…"></textarea>
+    <p class="meta" id="vi-title"></p><button class="btn" data-act="vi-save">Save Idea</button>`);
+  const box = $('#vi-text'), t = $('#vi-title');
+  box.addEventListener('input', () => { t.textContent = box.value.trim() ? `Saves as: ${ideaTitle(box.value)}` : ''; });
+  if (!SR) setTimeout(() => box.focus(), 250);
+}
+function micToggle(btn) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (S.rec) { try { S.rec.stop(); } catch {} return; }
+  if (!SR) return;
+  const r = new SR(), box = $('#vi-text'), start = box.value ? box.value.trim() + ' ' : '';
+  r.lang = 'en-US'; r.interimResults = true; r.continuous = true;
+  r.onresult = (e) => { let txt = ''; for (const res of e.results) txt += res[0].transcript; box.value = start + txt.trim(); box.dispatchEvent(new Event('input')); };
+  r.onend = () => { S.rec = null; btn.classList.remove('on'); btn.querySelector('b').textContent = 'Tap to Talk'; };
+  r.onerror = () => { S.rec = null; btn.classList.remove('on'); btn.querySelector('b').textContent = 'Tap to Talk'; toast("The mic didn't start. Use the keyboard's mic instead.", true); box.focus(); };
+  try { r.start(); S.rec = r; btn.classList.add('on'); btn.querySelector('b').textContent = 'Listening… Tap to Stop'; } catch { toast("The mic didn't start. Use the keyboard's mic instead.", true); box.focus(); }
+}
+function saveVoiceIdea() {
+  if (S.rec) { try { S.rec.stop(); } catch {} }
+  const text = String($('#vi-text')?.value || '').trim().slice(0, 4000), ideas = sysSec('ideas');
+  if (!text) return toast('Say or type the idea first.', true);
+  if (!ideas) return toast("Couldn't find the Ideas folder.", true);
+  const c = { id: uid(), section_id: ideas.id, name: ideaTitle(text), chat_uuid: null, kind: 'voice', url: null, notes: text, todos: [], position: Math.min(0, ...S.chats.filter((x) => x.section_id === ideas.id).map((x) => x.position)) - 1, pinned: false, pin_position: null, archived_at: null, last_opened_at: null, created_at: nowISO() };
+  S.chats.push(c);
+  push([{ op: 'upsert', table: 'chats', row: c }]);
+  closeSheet(); renderContent(); toast(`Saved ${c.name} to Ideas`);
+}
 function ideaRow(c) {
   const ch = ideaChat(c), doc = ideaDoc(c), href = ch ? linkFor(ch) : null, note = String(c.notes || '').split('\n').find((x) => x.trim()) || '';
-  return `<div class="nm idea"><div class="nm-t" data-act="detail" data-id="${c.id}" role="button"><b>💡 ${esc(ideaName(c))}</b><span>${doc ? '<i class="tagx ok">Scope Doc Ready</i>' : '<i class="tagx">No Scope Doc Yet</i>'}${note ? esc(note.slice(0, 90)) : ''}</span></div>
+  return `<div class="nm idea"><div class="nm-t" data-act="detail" data-id="${c.id}" role="button"><b>${c.kind === 'voice' ? '🎙️' : '💡'} ${esc(ideaName(c))}</b><span>${c.kind === 'voice' ? `<i class="tagx voice">Voice${c.created_at ? ' · ' + esc(ago(c.created_at)) : ''}</i>` : ''}${doc ? '<i class="tagx ok">Scope Doc Ready</i>' : '<i class="tagx">No Scope Doc Yet</i>'}${note ? esc(note.slice(0, 90)) : ''}</span></div>
     <div class="nm-a">${doc ? `<button class="act" data-act="doc-open" data-path="${esc(doc.path)}">📄 Scope Doc</button><button class="act pri" data-act="idea-start" data-id="${c.id}">${ICON.star}Start Scope</button>`
       : `<button class="act" data-act="idea-prep" data-id="${c.id}" title="Copies a prompt that has Claude write the prepped scope doc">📝 Prep Scope Doc</button>`}${href ? `<a class="act" href="${esc(href)}"${linkTarget()} data-act="open" data-id="${ch.id}">${ICON.go}Open</a>` : `<button class="act" data-act="edit-link" data-id="${c.id}" title="Paste the link to this idea's chat">${ICON.clip}Link Chat</button>`}</div></div>`;
 }
@@ -2906,8 +2951,8 @@ function triageHTML() {
   for (const id of [...S.bundle]) if (!uf.some((c) => c.id === id)) S.bundle.delete(id);
   const n = S.bundle.size;
   const sys = (k) => { const c = sysCount(k); return `<button class="sysrow c-${SYSTEM[k].color}" data-act="sys" data-k="${k}"><span class="gicon">${SYSTEM[k].icon}</span><span class="prow-t"><b>${SYSTEM[k].name}</b><span>${esc(SYSTEM[k].hint)}</span></span><small>${c}</small></button>`; };
-  return `<div class="page"><header class="ph"><h1>Inbox</h1><span class="muted">Ideas, and chats that need a home</span><div class="ph-a"><button class="add-btn" data-act="new-idea">${ICON.plus}Add Idea</button></div></header>
-    <section class="blk"><div class="blk-h"><h2>Ideas</h2><span class="muted">${ideas.length}</span>${ideas.length ? '<button class="lnkbtn" data-act="sys" data-k="ideas">All Ideas</button>' : ''}</div>
+  return `<div class="page"><header class="ph"><h1>Inbox</h1><span class="muted">Ideas, and chats that need a home</span><div class="ph-a"><button class="add-btn" data-act="voice-idea">🎙️ Say an Idea</button><button class="add-btn" data-act="new-idea">${ICON.plus}Add Idea</button></div></header>
+    <section class="blk"><div class="blk-h"><h2>Ideas</h2><span class="muted">${ideas.length}</span><button class="lnkbtn" data-act="voice-idea">🎙️ Say One</button>${ideas.length ? '<button class="lnkbtn" data-act="sys" data-k="ideas">All Ideas</button>' : ''}</div>
       ${ideas.length ? `<div class="dn glass">${ideas.map(ideaRow).join('')}</div>` : '<div class="empty-card">No ideas yet. Add Idea (or New → Idea for Later) saves one here, and Claude preps a scope doc for it.</div>'}</section>
     <section class="blk"><div class="blk-h"><h2>Needs a Home</h2><span class="muted">${uf.length}</span>${uf.length > 1 ? `<button class="lnkbtn" data-act="file-all">File All ${uf.length}</button>` : ''}</div>
       ${n ? `<div class="bundlebar glass"><b>${n} selected</b><span class="sp"></span><button class="act pri" data-act="bundle-open"${n < 2 ? ' disabled' : ''}>🎫 Bundle</button><button class="act" data-act="bundle-clear">Clear</button></div>` : ''}
@@ -4681,6 +4726,9 @@ const A = {
   'ai-copy': (el) => copyForAI(el.dataset.k === 'sector' ? 'sector' : 'project', el.dataset.id),
   'ai-paste': (el) => el.dataset.k === 'sector' ? openPasteUpdate('', el.dataset.id) : openPasteUpdate(el.dataset.id || '', ''),
   'pu-save': () => savePaste(),
+  'voice-idea': () => openVoiceIdea(),
+  'mic': (el) => micToggle(el),
+  'vi-save': () => saveVoiceIdea(),
   'all-claude': () => { S.allClaude = !S.allClaude; renderContent(); },
   'ym-done': (el) => ymDone(el.dataset.id, el),
   'live-ignore': (el) => { const x = secById(el.dataset.id), v = liveOf(x)?.version; if (x && v) { setDoc(x, { live_ignore: v }, true); toast(`Hidden until ${x.name}'s live version changes`); } },
