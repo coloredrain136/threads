@@ -39,6 +39,7 @@ const TOOLS = [
         next: s('One short line (under 90 characters): the single next step. Say "you", not "Joe" (e.g. "You test it on the Duo").'),
         next_owner: s('"joe" if the next step is Joe\'s (deploy, test, answer), "claude" if it\'s building.', { enum: ['joe', 'claude'] }),
         tier: s('Optional: move the project to this tier: Building, Shipped, On Hold, Backlog or Archived. ONLY when Joe asked for it ("move Bars to Shipped") or said yes when you offered. Never on your own. Tell him what moved.'),
+        sector: s('Optional: the project\'s sector (Builds, Liftoff, Personal or Money; old names work too). Leave it out unless Joe said which sector it belongs to. Projects with none count as Builds.'),
         parent: s('Optional: the parent project\'s name or slug when this is a sub-project (e.g. "build-screen" for Pocket). Two levels at most. "" makes it top level again. Only set it after Joe confirmed which project is the parent.'),
         timeline: { type: 'array', description: 'Optional: dated milestones for this project (Threads shows them in its Timeline tile). Merged with what Threads has by text: send only new or changed ones; {text, remove: true} drops one. Only dates Joe gave you.', items: { type: 'object', properties: { text: s('Short milestone, e.g. "Phone fully set up"'), date: s('YYYY-MM-DD'), time: s('Optional HH:MM (24h)'), done: { type: 'boolean' }, remove: { type: 'boolean' } }, required: ['text'] } },
         current_chat: s('Title of the current session chat, e.g. "Bracket - Build 2".'),

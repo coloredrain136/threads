@@ -3,6 +3,7 @@ import { db, q } from './_lib/db.js';
 import { APP_VERSION } from './_lib/version.js';
 import { cleanDoc, iso } from './_lib/clean.js';
 import { normTier } from './_lib/tiers.js';
+import { cleanSectorsSetting } from './_lib/sectors.js';
 
 const T = { sections: 'threads_sections', chats: 'threads_chats', settings: 'threads_settings' };
 const COLS = {
@@ -58,6 +59,7 @@ function pick(table, row) {
     }
   }
   if (table === 'settings' && 'value' in o && (typeof o.value !== 'object' || o.value === null)) throw bad('Bad setting.');
+  if (table === 'settings' && o.id === 'sectors' && 'value' in o) o.value = cleanSectorsSetting(o.value); // threads-41
   return o;
 }
 

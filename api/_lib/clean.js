@@ -58,6 +58,9 @@ export function cleanDoc(d) {
     for: str(x?.for, 80), from: /^https:\/\/claude\.ai\/chat\/[0-9a-f-]{36}$/i.test(str(x?.from, 80)) ? str(x.from, 80) : '' })).filter((x) => x.id && x.text);
   // Sub-projects (threads-32): the parent project's slug ("" = top level).
   if ('parent' in d) { const p = str(d.parent, 40).toLowerCase().replace(/[^a-z0-9-]/g, ''); if (p) o.parent = p; }
+  // Sector registry (threads-41): the project's sector id (none = Builds) and its old names (rename-safe lookups).
+  if ('sector' in d) { const x = str(d.sector, 40).toLowerCase().replace(/[^a-z0-9-]/g, ''); if (x) o.sector = x; }
+  if ('aliases' in d) { const a = list(d.aliases, 12).map((x) => str(x, 80)).filter(Boolean); if (a.length) o.aliases = [...new Set(a)]; }
   // Timeline (threads-36): optional dated milestones. date YYYY-MM-DD, time HH:MM (optional), done.
   if ('timeline' in d) o.timeline = cleanTimeline(d.timeline);
   // Building Now (threads-36): pinned by Joe, or an auto entry hidden until the next build.

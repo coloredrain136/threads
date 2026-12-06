@@ -760,6 +760,9 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .ios-group{background:var(--field);border:1px solid var(--line2);border-radius:14px;overflow:hidden;margin:0 0 16px}
 .ios-row{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;text-align:left;min-height:48px}
 .ios-row + .ios-row{border-top:1px solid var(--line2)}
+.sec-sub{display:block;font-size:12px;font-weight:500;margin-top:1px}
+.sec-projs{display:flex;flex-wrap:wrap;gap:6px}.sec-projs .tagx{cursor:pointer;height:26px}
+.sec-chip{cursor:pointer;border:0}
 .ios-row:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .ios-row > svg{width:14px;height:14px;color:var(--ink-3);flex:none}
 .ios-ic{width:30px;height:30px;min-width:30px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:#fff;background:var(--field)}
@@ -1153,7 +1156,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-40'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-41'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1196,6 +1199,31 @@ const ICON = {
 const KIND = { chat: 'Chat', cowork: 'Cowork', code: 'Code', project: 'Project', other: 'Link' };
 const kindIcon = (k) => ICON['k_' + (KIND[k] ? k : 'chat')];
 const COLORS = ['gold', 'coral', 'rose', 'violet', 'blue', 'teal', 'green', 'slate'];
+// Sector registry (threads-41): same defaults as api/_lib/sectors.js (change both). Saved in settings.sectors = {list}.
+const DEFAULT_SECTOR = 'sec-builds';
+const SECTOR_DEFAULTS = [
+  { id: 'sec-builds', name: 'Builds', icon: '🛠️', claude_project: 'Builds', context_doc: 'claude/context-builds.md',
+    instructions: 'This is my Builds project (sector: Builds). Before scoping or building, read claude/builds-playbook.md and pull context with the Threads connector (threads_get_context for the project). Follow the playbook for scope chats, build chats, shipping and naming. Write decisions and status back to Threads after every build. Log each session with threads_log_session. If there\'s an AI Update waiting on the project, read it first. End every scope with a routing tag (Build in Sonnet / Opus needed / Do this in Gemini).' },
+  { id: 'sec-liftoff', name: 'Liftoff', icon: '🚀', claude_project: 'Liftoff', context_doc: 'claude/context-liftoff.md',
+    instructions: 'This is my Liftoff project (sector: Liftoff; the name may change, Threads tracks it). Pull context with the Threads connector (threads_get_context, sector Liftoff) before working, and write decisions back to Threads when we\'re done. Log each session with threads_log_session. Use the Liftoff skills for outreach, mocks and scouting. If a task is small (a quick lookup, a reword), tell me it\'s a Gemini job instead.' },
+  { id: 'sec-personal', name: 'Personal', icon: '🏠', aliases: ['Life'], claude_project: 'Personal', context_doc: 'claude/context-personal.md',
+    instructions: 'This is my Personal project (sector: Personal). Pull context with the Threads connector (threads_get_context, sector Personal) when a question is about my life, people or plans. Write anything lasting back to Threads. Log each session with threads_log_session. If a question doesn\'t need my context (a general question, a quick lookup), say it\'s a Gemini job and answer briefly.' },
+  { id: 'sec-money', name: 'Money', icon: '💵', claude_project: 'Money', context_doc: 'claude/context-money.md',
+    instructions: 'This is my Money project (sector: Money). Pull context with the Threads connector (threads_get_context, sector Money) before budget or purchase questions. Be realistic, show tradeoffs, and don\'t assume I want to cut everything I enjoy. Ledger changes go to its Builds chats; budget decisions get written back to Threads. Log each session with threads_log_session.' },
+];
+const secNorm = (x) => ({ rules: [], aliases: [], claude_project_url: '', ...x });
+function sectors() {
+  const saved = Array.isArray(S.settings.sectors?.list) ? S.settings.sectors.list.map(secNorm) : [];
+  const ids = new Set(saved.map((x) => x.id));
+  return [...saved, ...SECTOR_DEFAULTS.filter((d) => !ids.has(d.id)).map(secNorm)];
+}
+function findSector(word) {
+  const k = String(word || '').trim().toLowerCase(), L = sectors();
+  if (!k) return null;
+  return L.find((x) => x.id === k || x.id === 'sec-' + k) || L.find((x) => x.name.toLowerCase() === k) || L.find((x) => (x.aliases || []).some((a) => a.toLowerCase() === k)) || null;
+}
+const sectorOf = (s) => sectors().find((x) => x.id === (docOf(s).sector || DEFAULT_SECTOR)) || sectors()[0];
+const sectorProjects = (id) => projects().filter((p) => !sysOf(p) && (docOf(p).sector || DEFAULT_SECTOR) === id);
 const EMOJIS = ['📁', '🎮', '🎬', '🚀', '💪', '🧠', '💼', '🛠️', '🏠', '📱', '🎨', '✍️', '💰', '🏓', '🧪', '📚', '⭐', '🔥', '🤖', '🗓️'];
 
 // ---------- themes (same set as Launch) ----------
@@ -2945,7 +2973,7 @@ function projectHTML(s) {
   const hero = `<header class="hero2 glass${colorCls(colorOf(s))}">
     ${chainOf(s).length ? `<div class="crumbs">${chainOf(s).map((x, i) => `<button class="crumb" data-act="proj" data-id="${x.id}">${gIcon(x)}${i ? '' : 'Part of '}${esc(x.name)}${ICON.go}</button>`).join('')}</div>` : ''}
     <div class="hero-top">${gIcon(s)}<div class="hero-t"><h1>${esc(s.name)}</h1>
-      <div class="pj-sub"><button class="tierbtn" data-act="tier-menu" data-id="${s.id}" title="Move to another tier">${TIER_NAME[tier]}${ICON.chev}</button>${isNow(s) ? '<span class="tagx now">Building Now</span>' : ''}${sy.build ? `<code>${esc(sy.build)}</code>` : ''}${sy.deployed === false ? '<span class="tagx warn">Not deployed</span>' : ''}${liveChip(s)}</div></div>
+      <div class="pj-sub"><button class="tierbtn" data-act="tier-menu" data-id="${s.id}" title="Move to another tier">${TIER_NAME[tier]}${ICON.chev}</button><button class="tagx sec-chip" data-act="sector-edit" data-id="${esc(sectorOf(s).id)}" title="Sector">${esc(sectorOf(s).icon || '')} ${esc(sectorOf(s).name)}</button>${isNow(s) ? '<span class="tagx now">Building Now</span>' : ''}${sy.build ? `<code>${esc(sy.build)}</code>` : ''}${sy.deployed === false ? '<span class="tagx warn">Not deployed</span>' : ''}${liveChip(s)}</div></div>
       <button class="more" data-act="pj-actions" data-id="${s.id}" aria-label="More actions for ${esc(s.name)}" title="More actions">${ICON.more}</button></div>
     ${d.now ? `<p class="hero-now clamp2">${esc(youify(d.now))}</p>` : ''}
     <div class="hero-a">${app ? `<a class="act${tier === 'shipped' ? '' : ' pri'}" href="${esc(app.url)}" target="_blank" rel="noopener" data-act="ext">${LINK_ICON.live}Open App</a>` : ''}
@@ -3531,6 +3559,7 @@ function syncPatch(p, s, kind, at) {
   if ('now' in p) patch.now = str(p.now, 400);
   if ('next' in p) patch.next = str(p.next, 400);
   if ('parent' in p) patch.parent = p.parent == null ? '' : str(p.parent, 80); // resolved to a slug in parseSync (threads-32)
+  if (p.sector) { const sec = findSector(p.sector); if (sec) patch.sector = sec.id; } // threads-41, same as api/_lib/apply.js
   if (Array.isArray(p.timeline)) { // same merge as api/_lib/apply.js mergeTimeline (threads-36)
     const out = tlOf(s).slice(), k = (x) => String(x.text || '').trim().toLowerCase();
     for (const m of p.timeline.slice(0, 30)) { if (!m || typeof m !== 'object' || !str(m.text, 120)) continue; const i = out.findIndex((x) => (m.id && x.id === m.id) || k(x) === k(m));
@@ -3570,6 +3599,7 @@ function parseSync(j) {
   const add = (k, s) => { k = String(k || '').trim().toLowerCase(); if (k && !reg.has(k)) reg.set(k, s); };
   for (const s of projects()) { add(syncOf(s).slug, s); add(s.name, s); }
   for (const s of projects()) add(slugOf(s), s);
+  for (const s of projects()) for (const a of docOf(s).aliases || []) add(a, s); // threads-41: old names still find the project
   const find = (name, slug) => reg.get(String(slug || '').trim().toLowerCase()) || reg.get(String(name || '').trim().toLowerCase())
     || reg.get(String(name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
   const homeKey = (h) => { const k = String(h || '').trim().toLowerCase(); if (!k) return null; if (SYS_KEYS.includes(k)) return k;
@@ -4036,7 +4066,8 @@ function openGroupForm(id, parentId, tier) {
     <p class="err" id="g-err"></p>
     <button class="btn" data-act="g-save" data-id="${s?.id || ''}">${s ? 'Save group' : 'Create group'}</button>
     ${s ? `<button class="btn ghost" data-act="sec-new-sub" data-id="${s.id}">${ICON.plus}Add a group inside this one</button>` : ''}
-    ${s && !s.is_inbox && !s.parent_id && !sysOf(s) && !sysOf(s) ? `<div class="field"><span>Parent Project (makes this a sub-project; two levels at most)</span><div class="picker" id="g-pparent"><button class="pick${!parentProj(s) ? ' on' : ''}" data-act="pick" data-v="">None: a project of its own</button>${projects().filter((x) => okParentFor(s, x)).map((x) => `<button class="pick${parentProj(s) === x ? ' on' : ''}" data-act="pick" data-v="${esc(slugOf(x))}">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.name)}</button>`).join('')}</div></div>` : ''}
+    ${s && !s.is_inbox && !s.parent_id && !sysOf(s) ? `<div class="field"><span>Sector</span><div class="picker" id="g-sector">${sectors().map((x) => `<button class="pick${sectorOf(s).id === x.id ? ' on' : ''}" data-act="pick" data-v="${esc(x.id)}">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.name)}</button>`).join('')}</div></div>` : ''}
+    ${s && !s.is_inbox && !s.parent_id && !sysOf(s) ? `<div class="field"><span>Parent Project (makes this a sub-project; two levels at most)</span><div class="picker" id="g-pparent"><button class="pick${!parentProj(s) ? ' on' : ''}" data-act="pick" data-v="">None: a project of its own</button>${projects().filter((x) => okParentFor(s, x)).map((x) => `<button class="pick${parentProj(s) === x ? ' on' : ''}" data-act="pick" data-v="${esc(slugOf(x))}">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.name)}</button>`).join('')}</div></div>` : ''}
     ${s && !s.is_inbox && !s.parent_id ? `<button class="btn ghost" data-act="tier-menu" data-id="${s.id}">${ICON.stack}Tier: ${TIER_NAME[tierOf(s)]}</button>` : ''}
     ${s && !s.is_inbox && s.parent_id ? `<button class="btn ghost" data-act="sec-archive" data-id="${s.id}">${ICON.archive}Archive group</button>` : ''}${del}`);
   if (!s) setTimeout(() => $('#g-name')?.focus(), 350);
@@ -4065,6 +4096,13 @@ function saveGroup(id) {
   const patch = { id: s.id, name: name.slice(0, 80), icon, color, project_uuid };
   if ($('#g-home')) patch.home_chat_id = val('g-home') || null;
   if ($('#g-pparent')) { const pp = val('g-pparent') || ''; if ((docOf(s).parent || '') !== pp) { const d = { ...docOf(s) }; if (pp) d.parent = pp; else delete d.parent; patch.doc = d; } }
+  if ($('#g-sector')) { const sx = val('g-sector') || DEFAULT_SECTOR; if ((docOf(s).sector || DEFAULT_SECTOR) !== sx) { const d = { ...(patch.doc || docOf(s)) }; d.sector = sx; patch.doc = d; } }
+  // threads-41: renaming a project keeps the old name as an alias, so chats that still use it find the project (slug stays the same).
+  if (!s.parent_id && !s.is_inbox && !sysOf(s) && s.name && s.name.toLowerCase() !== patch.name.toLowerCase()) {
+    const d = { ...(patch.doc || docOf(s)) };
+    d.aliases = [...new Map([...(d.aliases || []), s.name].filter((a) => a.toLowerCase() !== patch.name.toLowerCase()).map((a) => [a.toLowerCase(), a])).values()].slice(-12);
+    patch.doc = d;
+  }
   const rows = [];
   if ((s.parent_id || null) !== parent_id && !s.is_inbox) {
     const oldParent = parentOf(s)?.id || null;
@@ -4097,6 +4135,7 @@ function deleteGroup(id, btn) {
 // Settings
 // threads-31: Settings looks like iPhone Settings: grouped rows with colored icons; each row opens its page.
 const SET_ROWS = [
+  [['sectors', '🗂️', '#ff9f0a', 'Sectors']],
   [['theme', '🎨', '#5e5ce6', 'Theme'], ['links', '🔗', '#0a84ff', 'Open Items With'], ['duo', '📱', '#30b0c7', 'iPhone Duo Layout']],
   [['sync', '🔄', '#34c759', 'Sync'], ['connector', '🔌', '#ff9f0a', 'Threads Connector'], ['widget', '🧩', '#ff375f', 'Home Screen Widget']],
   [['health', '🩺', '#ff453a', 'Health'], ['tools', '🛠️', '#8e8e93', 'All Tools'], ['import', '📥', '#64d2ff', 'Import Chats']],
@@ -4107,9 +4146,11 @@ function setValue(k) {
   if (k === 'duo') return { auto: 'Auto', on: 'On', off: 'Off' }[duoPref()];
   if (k === 'sync') return S.settings.sync?.last_synced ? ago(S.settings.sync.last_synced) : 'Never';
   if (k === 'health') return `${limits().building}d · ${nudgeAfter()}d`;
+  if (k === 'sectors') return String(sectors().length);
   return '';
 }
 function openSettings(page) {
+  if (page === 'sectors') return openSectors();
   const all = settingsSections();
   if (page && all[page]) {
     openSheet(`<button class="ios-back" data-act="settings">${ICON.back || '‹'}Settings</button>${all[page]}`);
@@ -4119,6 +4160,52 @@ function openSettings(page) {
     <div class="ios-group"><button class="ios-row" data-act="go" data-r="guide"><span class="ios-ic" style="background:#bf5af2">🧭</span><span class="ios-t"><b>Guide</b></span>${ICON.chev}</button></div>
     <div class="ios-group"><button class="ios-row danger" data-act="signout"><span class="ios-t"><b>Sign Out on This Device</b></span></button></div>
     <p class="meta">${APP_VERSION}</p>`);
+}
+// Sectors (threads-41): one per Claude project. The id never changes; renaming keeps the old name as an alias.
+function openSectors() {
+  openSheet(`<button class="ios-back" data-act="settings">${ICON.back || '‹'}Settings</button><h2>Sectors</h2>
+    <p class="muted">One per Claude project. Each holds that project's instructions, rules and context doc. Rename any time: old names keep working.</p>
+    <div class="ios-group">${sectors().map((x) => { const n = sectorProjects(x.id).length;
+      return `<button class="ios-row" data-act="sector-edit" data-id="${esc(x.id)}"><span class="ios-ic" style="background:var(--field)">${esc(x.icon || '🗂️')}</span><span class="ios-t"><b>${esc(x.name)}</b><small class="muted sec-sub">${esc(x.claude_project ? 'Claude project: ' + x.claude_project : 'No Claude project yet')}${x.aliases?.length ? ' · was ' + esc(x.aliases.join(', ')) : ''}</small></span><span class="ios-v">${n} ${n === 1 ? 'Project' : 'Projects'}</span>${ICON.chev}</button>`; }).join('')}</div>`);
+}
+function openSectorEdit(id) {
+  const x = sectors().find((y) => y.id === id);
+  if (!x) return openSectors();
+  const ps = sectorProjects(x.id);
+  openSheet(`<button class="ios-back" data-act="set-page" data-k="sectors">${ICON.back || '‹'}Sectors</button><h2>${esc(x.icon || '')} ${esc(x.name)}</h2>
+    <p class="meta">ID <code>${esc(x.id)}</code> (never changes)</p>
+    <label class="field"><span>Name</span><input class="inp" id="sx-name" value="${esc(x.name)}" maxlength="60" autocomplete="off"></label>
+    <label class="field"><span>Icon</span><input class="inp" id="sx-icon" value="${esc(x.icon || '')}" maxlength="8" placeholder="One emoji"></label>
+    <label class="field"><span>Old Names (comma between them; they still find this sector)</span><input class="inp" id="sx-alias" value="${esc((x.aliases || []).join(', '))}" autocomplete="off"></label>
+    <label class="field"><span>Claude Project Name</span><input class="inp" id="sx-cp" value="${esc(x.claude_project || '')}" maxlength="80" autocomplete="off"></label>
+    <label class="field"><span>Claude Project Link (optional)</span><input class="inp" id="sx-cpu" value="${esc(x.claude_project_url || '')}" placeholder="https://claude.ai/project/…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div class="field"><span>Instructions (pasted into that Claude project)</span><textarea class="notes" id="sx-ins" style="min-height:150px">${esc(x.instructions || '')}</textarea>
+      <button class="btn ghost" data-act="sector-copy">${ICON.clip}Copy Instructions</button></div>
+    <label class="field"><span>Rules (one per line)</span><textarea class="notes" id="sx-rules" style="min-height:90px">${esc((x.rules || []).join('\n'))}</textarea></label>
+    <label class="field"><span>Context Doc</span><input class="inp" id="sx-doc" value="${esc(x.context_doc || '')}" placeholder="claude/context-${esc(x.id.replace(/^sec-/, ''))}.md" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div class="field"><span>Projects (${ps.length})</span><div class="sec-projs">${ps.length ? ps.map((p) => `<button class="tagx" data-act="proj" data-id="${p.id}">${p.icon ? esc(p.icon) + ' ' : ''}${esc(p.name)}</button>`).join('') : '<span class="muted">None yet. Pick this sector in a project\'s Edit sheet.</span>'}</div></div>
+    <p class="err" id="sx-err"></p>
+    <button class="btn" data-act="sector-save" data-id="${esc(x.id)}">Save Sector</button>`);
+}
+function saveSector(id) {
+  const list = sectors(), i = list.findIndex((y) => y.id === id);
+  if (i < 0) return;
+  const old = list[i], name = $('#sx-name').value.trim().slice(0, 60);
+  if (!name) { $('#sx-err').textContent = 'Give it a name.'; return; }
+  const url = $('#sx-cpu').value.trim();
+  if (url && !/^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/i.test(url)) { $('#sx-err').textContent = 'The link should look like https://claude.ai/project/…'; return; }
+  const doc = $('#sx-doc').value.trim();
+  if (doc && !/^[a-z0-9/_.-]+\.md$/i.test(doc)) { $('#sx-err').textContent = 'The context doc should be a path like claude/context-money.md'; return; }
+  if (list.some((y, j) => j !== i && (y.name.toLowerCase() === name.toLowerCase() || (y.aliases || []).some((a) => a.toLowerCase() === name.toLowerCase())))) { $('#sx-err').textContent = 'Another sector already uses that name.'; return; }
+  let aliases = $('#sx-alias').value.split(',').map((a) => a.trim()).filter(Boolean);
+  if (old.name.toLowerCase() !== name.toLowerCase()) aliases.push(old.name); // rename-safe: the old name keeps working
+  aliases = [...new Map(aliases.filter((a) => a.toLowerCase() !== name.toLowerCase()).map((a) => [a.toLowerCase(), a.slice(0, 80)])).values()].slice(0, 12);
+  list[i] = { ...old, name, icon: $('#sx-icon').value.trim().slice(0, 8), aliases, claude_project: $('#sx-cp').value.trim().slice(0, 80), claude_project_url: url,
+    instructions: $('#sx-ins').value.trim().slice(0, 4000), rules: $('#sx-rules').value.split('\n').map((r) => r.trim().slice(0, 300)).filter(Boolean).slice(0, 30), context_doc: doc };
+  S.settings.sectors = { list };
+  push([{ op: 'upsert', table: 'settings', row: { id: 'sectors', value: S.settings.sectors } }]);
+  toast(old.name !== name ? `Renamed to ${name}. "${old.name}" still works.` : 'Saved');
+  renderContent(); openSectors();
 }
 function settingsSections() {
   const pref = linkPref();
@@ -4458,6 +4545,9 @@ const A = {
   'sec-new': (el) => openGroupForm(null, null, el.dataset.tier || 'building'),
   'sec-new-sub': (el) => openGroupForm(null, el.dataset.id),
   'g-save': (el) => saveGroup(el.dataset.id),
+  'sector-edit': (el) => openSectorEdit(el.dataset.id),
+  'sector-save': (el) => saveSector(el.dataset.id),
+  'sector-copy': async () => { try { await navigator.clipboard.writeText($('#sx-ins').value); toast('Instructions copied'); } catch { toast("Couldn't copy.", true); } },
   'sec-delete': (el) => deleteGroup(el.dataset.id, el),
   'sec-archive': (el) => archiveGroup(el.dataset.id),
   'unarchive-group': (el) => unarchiveGroup(el.dataset.id),

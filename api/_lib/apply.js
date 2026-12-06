@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { db, q } from './db.js';
 import { cleanDocExport as cleanDoc, carryChecks, cleanTimeline } from './clean.js';
 import { normTier } from './tiers.js';
+import { sectorList, findSector, sectorIdOf } from './sectors.js';
 
 const T = { sections: 'threads_sections', chats: 'threads_chats', settings: 'threads_settings' };
 const COLORS = ['gold', 'coral', 'rose', 'violet', 'blue', 'teal', 'green', 'slate'];
@@ -68,6 +69,7 @@ function syncPatch(p, kind, at) {
   if ('status' in p) patch.status = str(p.status, 24);
   if ('now' in p) patch.now = str(p.now, 400);
   if ('next' in p) patch.next = str(p.next, 400);
+  if ('sector' in p && p.sector) patch.sector_in = str(p.sector, 60); // resolved to a sector id in applySync (threads-41)
   if ('parent' in p) patch.parent = p.parent == null ? '' : str(p.parent, 80); // resolved to a slug in applySync (threads-32)
   if (Array.isArray(p.details)) patch.details = p.details.map((x) => str(x, 200)).filter(Boolean).slice(0, 3);
   if (p.setup && typeof p.setup === 'object') for (const k of ['tools', 'accounts', 'env', 'notes']) if (Array.isArray(p.setup[k])) patch[k] = p.setup[k];
@@ -139,6 +141,8 @@ export async function applySync(j, source = 'connector') {
   const add = (k, s) => { k = String(k || '').trim().toLowerCase(); if (k && !reg.has(k)) reg.set(k, s); };
   for (const s of projects) { add(docOf(s).sync?.slug, s); add(s.name, s); }
   for (const s of projects) add(slugOf(s), s);
+  for (const s of projects) for (const a of docOf(s).aliases || []) add(a, s); // threads-41: old names still find the project
+  const sectors = sectorList(settings.sectors);
   const find = (name, slug) => reg.get(String(slug || '').trim().toLowerCase()) || reg.get(String(name || '').trim().toLowerCase())
     || reg.get(String(name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 
@@ -182,6 +186,8 @@ export async function applySync(j, source = 'connector') {
       else if (ps && okParent(s, ps)) patch.parent = slugOf(ps);
       else delete patch.parent; // unknown parent, itself, a loop or a third level: leave it as it was
     }
+    if (patch.sector_in) { const sec = findSector(sectors, patch.sector_in); if (sec) patch.sector = sec.id; } // unknown sector: left as it was
+    delete patch.sector_in;
     const look = {};
     if (p.icon && !s.icon) look.icon = str(p.icon, 16);
     if (COLORS.includes(p.color) && !s.color) look.color = p.color;
@@ -273,6 +279,14 @@ export async function applySync(j, source = 'connector') {
   };
 }
 
+// Project by slug, name or old name (threads-41: aliases), for the one-project tools.
+function findProject(projects, project) {
+  const key = String(project || '').trim().toLowerCase(), dash = key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!key) return null;
+  return projects.find((x) => slugOf(x) === key || x.name.toLowerCase() === key || slugOf(x) === dash)
+    || projects.find((x) => (docOf(x).aliases || []).some((a) => String(a).toLowerCase() === key));
+}
+
 // Plans (threads-27): save an idea to a project's Plans list for its next build chat.
 // "for" defaults to the next session chat after the project's current one (e.g. "Rally - Build 4").
 export function nextChatName(s) {
@@ -285,8 +299,7 @@ export async function savePlan({ project, text, for_chat, chat_link } = {}) {
   if (!project || !t) throw bad('project and text are required.');
   const { sections } = await loadAll();
   const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s));
-  const key = String(project).trim().toLowerCase();
-  const s = projects.find((x) => slugOf(x) === key || x.name.toLowerCase() === key || slugOf(x) === key.replace(/[^a-z0-9]+/g, '-'));
+  const s = findProject(projects, project);
   if (!s) return { error: `No project called "${project}". Projects: ${projects.map((x) => x.name).join(', ')}` };
   const d = { ...docOf(s) }, plans = Array.isArray(d.plans) ? [...d.plans] : [];
   if (plans.some((p) => String(p.text).toLowerCase() === t.toLowerCase())) return { ok: true, project: s.name, duplicate: true, plans: plans.length };
@@ -308,8 +321,7 @@ export async function moveTier({ project, tier } = {}) {
   if (!t) return { error: 'tier must be Building, Shipped, On Hold, Backlog or Archived.' };
   const { sections } = await loadAll();
   const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s));
-  const key = String(project || '').trim().toLowerCase();
-  const s = projects.find((x) => slugOf(x) === key || x.name.toLowerCase() === key || slugOf(x) === key.replace(/[^a-z0-9]+/g, '-'));
+  const s = findProject(projects, project);
   if (!s) return { error: `No project called "${project}".` };
   const from = normTier(s.status);
   if (from === t) return { project: s.name, tier: t, unchanged: true };
@@ -322,12 +334,13 @@ export async function moveTier({ project, tier } = {}) {
 export async function status(projectName) {
   const { sections, chats, settings } = await loadAll();
   const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s));
-  const one = projectName ? projects.find((s) => s.name.toLowerCase() === String(projectName).toLowerCase() || slugOf(s) === String(projectName).toLowerCase()) : null;
+  const one = projectName ? findProject(projects, projectName) : null;
+  const sectors = sectorList(settings.sectors), secName = (s) => (sectors.find((x) => x.id === sectorIdOf(docOf(s))) || { name: sectorIdOf(docOf(s)) }).name;
   const brief = (s) => {
     const d = docOf(s), sy = d.sync || {};
     return { name: s.name, slug: slugOf(s), tier: normTier(s.status), status: d.status || null, build: sy.build || null, deployed: sy.deployed ?? null,
       now: d.now || null, next: d.next || null, next_owner: sy.next_owner || null, current_chat: sy.current_chat || null, updates_in_chat: sy.updates_in_chat ?? null,
-      synced_at: sy.synced_at || null, gaps: (sy.gaps || []).map((g) => g.text), plans: (d.plans || []).length,
+      synced_at: sy.synced_at || null, sector: secName(s), ...(docOf(s).aliases?.length ? { aliases: docOf(s).aliases } : {}), gaps: (sy.gaps || []).map((g) => g.text), plans: (d.plans || []).length,
       ...(d.parent ? { parent: d.parent } : {}), ...(projects.some((x) => docOf(x).parent === slugOf(s)) ? { sub_projects: projects.filter((x) => docOf(x).parent === slugOf(s)).map((x) => x.name) } : {}) };
   };
   if (projectName && !one) return { error: `No project called "${projectName}". Projects: ${projects.map((s) => s.name).join(', ')}` };
