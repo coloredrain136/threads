@@ -1042,6 +1042,15 @@ html[data-theme="graphite"] .hero2{background:#17181b}
 .mic-dot{width:14px;height:14px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 0 rgba(229,72,77,.5)}
 .mic-btn.on .mic-dot{animation:micpulse 1.2s infinite}@keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}100%{box-shadow:0 0 0 12px rgba(229,72,77,0)}}
 @media (prefers-reduced-motion: reduce){.mic-btn.on .mic-dot{animation:none}}
+.us-range{margin:0 0 12px}.us-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:0 0 14px}
+.us-card{border:1px solid var(--line2);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center}.us-card b{grid-column:1/-1;font-size:26px;font-weight:700;line-height:1.1}
+.us-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.us-box{padding:10px 12px;border-radius:14px}.ub{display:grid;grid-template-columns:minmax(80px,32%) 1fr auto;gap:10px;align-items:center;padding:5px 0}
+.ub-l{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ub-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;min-width:6px}.ub-bar i,.us-col i{display:block;min-width:2px}.ub-n{font-size:13px;min-width:18px;text-align:right}
+.us-weeks{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;align-items:end;height:150px;padding:12px;border-radius:14px}
+.us-wk{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}.us-col{display:flex;flex-direction:column-reverse;width:70%;max-width:28px;border-radius:5px;overflow:hidden;min-height:0}
+.us-wk small{font-size:10.5px;color:var(--ink-3)}.us-wk b{font-size:11px;min-height:13px}
+.us-row{display:flex;gap:10px;align-items:flex-start;padding:7px 0}.us-row + .us-row{border-top:1px solid var(--line2)}.us-row .us-dot{margin-top:6px}.us-t{display:flex;flex-direction:column;min-width:0}.us-t b{font-size:14px;font-weight:600}.us-t small{color:var(--ink-3);font-size:12.5px}
 .sec-ai{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.sec-ai .btn{flex:1 1 140px}
 .dk-aiu{display:block;width:100%;text-align:left;border:1px solid rgba(242,196,109,.45);background:rgba(242,196,109,.1);color:var(--ink);border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600;margin:0 0 10px}
 .dk-next{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.06);border-radius:13px;padding:10px 12px}
@@ -1166,7 +1175,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-44'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-45'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1934,6 +1943,47 @@ function docsList(slug, empty) {
   if (!list.length) return `<p class="muted">${empty || 'No docs synced yet. Say <code>sync docs</code> in a Builds chat and they show up here.'}</p>`;
   return `<div class="doc-list">${list.map((x) => `<button class="doc-row" data-act="doc-open" data-path="${esc(x.path)}"><span class="doc-i">${x.kind === 'code' ? '⌨️' : '📄'}</span><span class="row-t"><b>${esc(x.title)}</b><span>${DOC_KIND[x.kind] || 'Doc'} · ${x.updated_at ? `updated ${ago(x.updated_at)}` : ''}${x.size ? ` · ${Math.max(1, Math.round(x.size / 1024))} KB` : ''}</span></span>${ICON.go}</button>`).join('')}</div>`;
 }
+// AI Usage (threads-45, Threads Hub 1.6): real log entries only (threads_ai_log, from the connector's threads_log_session / write_update and Paste Update). No guessed numbers.
+const AI_COLOR = { claude: '#d97757', muse: '#a78bfa', gemini: '#5b9cf0', chatgpt: '#3fb68b', other: '#8a8a8e' };
+const USAGE_RANGES = [['week', 'This Week'], ['4w', '4 Weeks'], ['3m', '3 Months']];
+const weekStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+async function loadUsage() {
+  try { const j = await api('/api/hub?usage=1'); S.usage = j.rows || []; S.usageAt = Date.now(); S.usageErr = ''; }
+  catch (e) { S.usageErr = e.message || "Couldn't load the log."; S.usageAt = Date.now(); }
+  if (S.route === 'usage' && S.view !== 'detail') renderContent();
+}
+function usageBars(rows, keyOf, labelOf, max = 8) {
+  const g = new Map();
+  for (const r of rows) { const k = keyOf(r); if (!k) continue; const e = g.get(k) || { n: 0, by: {} }; e.n++; e.by[r.ai] = (e.by[r.ai] || 0) + 1; g.set(k, e); }
+  const list = [...g.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, max), top = list[0]?.[1].n || 1;
+  if (!list.length) return '<p class="muted" style="margin:4px 2px">Nothing yet.</p>';
+  return list.map(([k, e]) => `<div class="ub"><span class="ub-l">${esc(labelOf(k))}</span><span class="ub-bar" style="width:${Math.max(6, Math.round((e.n / top) * 100))}%">${Object.keys(AI_NAME).filter((a) => e.by[a]).map((a) => `<i style="flex:${e.by[a]};background:${AI_COLOR[a]}" title="${esc(AI_NAME[a])}: ${e.by[a]}"></i>`).join('')}</span><b class="ub-n">${e.n}</b></div>`).join('');
+}
+function usageHTML() {
+  const range = S.usageRange || 'week', rows0 = S.usage || [];
+  const from = range === 'week' ? weekStart(new Date()) : new Date(Date.now() - (range === '4w' ? 28 : 91) * 864e5);
+  const rows = rows0.filter((r) => new Date(r.at) >= from);
+  const head = `<header class="ph"><h1>AI Usage</h1><span class="muted">How you use Claude, Muse, Gemini and ChatGPT. Real logged sessions only.</span></header>
+    <div class="chips us-range">${USAGE_RANGES.map(([k, l]) => `<button class="chip${k === range ? ' on' : ''}" data-act="usage-range" data-k="${k}">${l}</button>`).join('')}</div>`;
+  if (!S.usageAt) return `<div class="page">${head}<p class="muted" style="margin:20px 4px">Loading the log…</p></div>`;
+  if (S.usageErr) return `<div class="page">${head}<div class="empty-card">${esc(S.usageErr)} <button class="lnkbtn" data-act="usage-reload">Try Again</button></div></div>`;
+  if (!rows0.length) return `<div class="page">${head}<div class="empty-card">No sessions logged yet. Claude logs one per chat with the Threads connector (<code>threads_log_session</code>), and every Paste Update logs one for Gemini or ChatGPT.</div></div>`;
+  const per = Object.keys(AI_NAME).map((a) => [a, rows.filter((r) => r.ai === a).length]);
+  const secName = (id) => sectors().find((x) => x.id === id)?.name || id, projName = (sl) => projects().find((p) => slugOf(p) === sl)?.name || sl;
+  const weeks = []; for (let i = 7; i >= 0; i--) { const w = weekStart(new Date()); w.setDate(w.getDate() - i * 7); weeks.push(w); }
+  const wk = weeks.map((w, i) => { const end = weeks[i + 1] || new Date(8.64e15); const rs = rows0.filter((r) => { const t = new Date(r.at); return t >= w && t < end; }); return { w, rs }; });
+  const wmax = Math.max(1, ...wk.map((x) => x.rs.length));
+  const kinds = {}; for (const r of rows) if (r.kind) kinds[r.kind] = (kinds[r.kind] || 0) + 1;
+  return `<div class="page">${head}
+    <div class="us-cards">${per.filter(([a, n]) => n || a !== 'other').map(([a, n]) => `<div class="us-card"><span class="us-dot" style="background:${AI_COLOR[a]}"></span><small>${AI_NAME[a]}</small><b>${n}</b></div>`).join('')}</div>
+    ${rows.length ? '' : `<p class="muted" style="margin:6px 4px 12px">Nothing logged ${range === 'week' ? 'this week' : 'in this range'} yet.</p>`}
+    <section class="blk"><div class="blk-h"><h2>Last 8 Weeks</h2></div><div class="us-weeks glass">${wk.map(({ w, rs }) => `<div class="us-wk"><span class="us-col" style="height:${Math.round((rs.length / wmax) * 100)}%">${Object.keys(AI_NAME).filter((a) => rs.some((r) => r.ai === a)).map((a) => `<i style="flex:${rs.filter((r) => r.ai === a).length};background:${AI_COLOR[a]}"></i>`).join('')}</span><small>${w.getMonth() + 1}/${w.getDate()}</small><b>${rs.length || ''}</b></div>`).join('')}</div></section>
+    <section class="blk"><div class="blk-h"><h2>By Sector</h2></div><div class="glass us-box">${usageBars(rows, (r) => r.sector, secName)}</div></section>
+    <section class="blk"><div class="blk-h"><h2>By Project</h2></div><div class="glass us-box">${usageBars(rows, (r) => r.project, projName)}</div></section>
+    ${Object.keys(kinds).length ? `<section class="blk"><div class="blk-h"><h2>Kinds of Tasks</h2></div><div class="chips">${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="tagx">${esc(k[0].toUpperCase() + k.slice(1))} · ${n}</span>`).join('')}</div></section>` : ''}
+    <section class="blk"><div class="blk-h"><h2>Recent Sessions</h2><span class="muted">${rows.length}</span></div><div class="glass us-box">${rows.slice(0, 15).map((r) => `<div class="us-row"><span class="us-dot" style="background:${AI_COLOR[r.ai] || AI_COLOR.other}"></span><span class="us-t"><b>${esc(r.task)}</b><small>${esc(AI_NAME[r.ai] || 'AI')}${r.project ? ' · ' + esc(projName(r.project)) : r.sector ? ' · ' + esc(secName(r.sector)) : ''} · ${esc(ago(r.at))}${r.source === 'paste' ? ' · Pasted' : ''}</small></span></div>`).join('') || '<p class="muted" style="margin:4px 2px">Nothing in this range.</p>'}</div></section>
+    <p class="muted" style="font-size:12.5px;margin:4px 4px 20px">${Object.keys(AI_NAME).filter((a) => a !== 'other').map((a) => `<span class="us-dot" style="background:${AI_COLOR[a]}"></span> ${AI_NAME[a]}`).join(' &nbsp; ')}</p></div>`;
+}
 async function loadDocs() {
   try { const j = await api('/api/docs'); S.docs = j.docs || []; S.docsAt = Date.now(); if (S.view !== 'detail' && ['project', 'docs', 'home'].includes(S.route)) renderContent(); } catch {}
 }
@@ -2399,7 +2449,7 @@ function renderTop() {
   else if (S.route === 'project' && secById(S.pid)) top.innerHTML = back(S.back === 'projects' ? 'Projects' : S.back === 'triage' ? 'Inbox' : S.back === 'shipped' ? 'Shipped' : 'Home');
   else if (S.route === 'archive') top.innerHTML = back('Archived Chats');
   else if (S.route === 'group' && secById(S.gid)) top.innerHTML = `${back(esc(secById(S.gid).name))}${duoOn() ? '' : `<button class="add-btn" data-act="add" aria-label="Add">${ICON.plus}<span>Add</span></button>`}`;
-  else if (S.route === 'docs' || S.route === 'guide') top.innerHTML = back(S.route === 'docs' ? 'Docs' : 'Guide');
+  else if (S.route === 'docs' || S.route === 'guide' || S.route === 'usage') top.innerHTML = back(S.route === 'docs' ? 'Docs' : S.route === 'usage' ? 'AI Usage' : 'Guide');
   else if (duoOn()) top.innerHTML = `<h1>${{ home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox' }[S.route] || 'Threads'}</h1>`;
   else {
     const t = { home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox' }[S.route] || 'Threads';
@@ -2429,6 +2479,7 @@ function renderSide() {
   };
   const more = `<button class="srow${on('docs')}" data-act="go" data-r="docs" title="Docs"><span class="sic">📄</span><span class="lbl">Docs</span><small>${(S.docs || []).length || ''}</small></button>
     <button class="srow${on('guide')}" data-act="go" data-r="guide" title="Guide"><span class="sic">🧭</span><span class="lbl">Guide</span></button>
+    <button class="srow${on('usage')}" data-act="go" data-r="usage" title="AI Usage"><span class="sic">📊</span><span class="lbl">AI Usage</span></button>
     ${['general', 'shortcuts', 'sync'].map(sysRow).join('')}
     ${p.length ? `<div class="sh sub${folds.has('pins') ? ' closed' : ''}" data-act="fold" data-v="pins" role="button">${ICON.chev}<span>Pinned</span></div>${foldBox('pins', `<div id="spins">${p.map(pinRow).join('')}</div>`)}` : ''}
     ${tierFold('shipped', 'Shipped Projects')}${tierFold('hold', 'On Hold')}${tierFold('backlog', 'Backlog')}${tierFold('archived', 'Archived')}`;
@@ -2648,6 +2699,7 @@ function renderMain() {
   else if (S.route === 'triage') el.innerHTML = triageHTML();
   else if (S.route === 'docs') el.innerHTML = docsPageHTML();
   else if (S.route === 'guide') el.innerHTML = guideHTML();
+  else if (S.route === 'usage') { el.innerHTML = usageHTML(); if (!S.usageAt || Date.now() - S.usageAt > 60000) loadUsage(); }
   else if (S.route === 'group' && secById(S.gid)) el.innerHTML = sysPageHTML(secById(S.gid));
   else if (S.route === 'archive') el.innerHTML = archiveHTML();
   else if (S.route === 'shipped') el.innerHTML = shippedHTML();
@@ -2937,7 +2989,7 @@ function shippedHTML() {
   </div>`;
 }
 function projectsHTML() {
-  return `<div class="page"><div class="plist glass pg-links"><button class="prow" data-act="go" data-r="docs"><span class="gicon">📄</span><span class="prow-t"><b>Docs</b><span>${(S.docs || []).length} files from your Builds project</span></span></button><button class="prow" data-act="go" data-r="guide"><span class="gicon">🧭</span><span class="prow-t"><b>Guide</b><span>How every part of Threads works</span></span></button></div>${TIERS.map(([t, label]) => {
+  return `<div class="page"><div class="plist glass pg-links"><button class="prow" data-act="go" data-r="docs"><span class="gicon">📄</span><span class="prow-t"><b>Docs</b><span>${(S.docs || []).length} files from your Builds project</span></span></button><button class="prow" data-act="go" data-r="guide"><span class="gicon">🧭</span><span class="prow-t"><b>Guide</b><span>How every part of Threads works</span></span></button><button class="prow" data-act="go" data-r="usage"><span class="gicon">📊</span><span class="prow-t"><b>AI Usage</b><span>How you use Claude, Muse, Gemini and ChatGPT</span></span></button></div>${TIERS.map(([t, label]) => {
     const list = projectsIn(t);
     return `<section class="blk"><div class="blk-h"><h2>${label}</h2><span class="muted">${list.length}</span></div><div class="plist glass"><div class="slist" data-tier="${t}">${nestedIn(t).map(([s, dp]) => {
       const h = health(s), d = normDoc(s), line = d.next ? `Next: ${d.next}` : d.now || syncOf(s).build || TIER_HINT[t];
@@ -4310,7 +4362,7 @@ function openSettings(page) {
     return;
   }
   openSheet(`<h2>Settings</h2>${SET_ROWS.map((g) => `<div class="ios-group">${g.map(([k, ic, col, t]) => `<button class="ios-row" data-act="set-page" data-k="${k}"><span class="ios-ic" style="background:${col}">${ic}</span><span class="ios-t"><b>${t}</b></span><span class="ios-v">${esc(setValue(k))}</span>${ICON.chev}</button>`).join('')}</div>`).join('')}
-    <div class="ios-group"><button class="ios-row" data-act="go" data-r="guide"><span class="ios-ic" style="background:#bf5af2">🧭</span><span class="ios-t"><b>Guide</b></span>${ICON.chev}</button></div>
+    <div class="ios-group"><button class="ios-row" data-act="go" data-r="usage"><span class="ios-ic" style="background:#30a46c">📊</span><span class="ios-t"><b>AI Usage</b></span>${ICON.chev}</button><button class="ios-row" data-act="go" data-r="guide"><span class="ios-ic" style="background:#bf5af2">🧭</span><span class="ios-t"><b>Guide</b></span>${ICON.chev}</button></div>
     <div class="ios-group"><button class="ios-row danger" data-act="signout"><span class="ios-t"><b>Sign Out on This Device</b></span></button></div>
     <p class="meta">${APP_VERSION}</p>`);
 }
@@ -4726,6 +4778,8 @@ const A = {
   'ai-copy': (el) => copyForAI(el.dataset.k === 'sector' ? 'sector' : 'project', el.dataset.id),
   'ai-paste': (el) => el.dataset.k === 'sector' ? openPasteUpdate('', el.dataset.id) : openPasteUpdate(el.dataset.id || '', ''),
   'pu-save': () => savePaste(),
+  'usage-range': (el) => { S.usageRange = el.dataset.k; renderContent(); },
+  'usage-reload': () => { S.usageAt = 0; renderContent(); },
   'voice-idea': () => openVoiceIdea(),
   'mic': (el) => micToggle(el),
   'vi-save': () => saveVoiceIdea(),
