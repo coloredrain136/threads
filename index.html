@@ -1042,6 +1042,9 @@ html[data-theme="graphite"] .hero2{background:#17181b}
 .mic-dot{width:14px;height:14px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 0 rgba(229,72,77,.5)}
 .mic-btn.on .mic-dot{animation:micpulse 1.2s infinite}@keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}100%{box-shadow:0 0 0 12px rgba(229,72,77,0)}}
 @media (prefers-reduced-motion: reduce){.mic-btn.on .mic-dot{animation:none}}
+.ai-route{padding:4px 12px}.ar-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:10px;padding:8px 0;align-items:start}.ar-row + .ar-row{border-top:1px solid var(--line2)}
+.ar-job{font-size:13.5px}.ar-who{display:grid;grid-template-columns:auto 1fr;gap:1px 7px;align-items:center}.ar-who b{font-size:13.5px;font-weight:600}.ar-who small{grid-column:2;color:var(--ink-3);font-size:12px;line-height:1.35}
+.ar-foot{font-size:12.5px;color:var(--ink-3);margin:6px 0 8px;line-height:1.45}
 .us-range{margin:0 0 12px}.us-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:0 0 14px}
 .us-card{border:1px solid var(--line2);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center}.us-card b{grid-column:1/-1;font-size:26px;font-weight:700;line-height:1.1}
 .us-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
@@ -1175,7 +1178,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-45'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-46'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1398,7 +1401,7 @@ const linkTarget = () => (linkMode() === 'web' && !isIOS ? ' target="_blank" rel
 const sameItem = (a, b) => (a.chat_uuid && a.chat_uuid === b.chat_uuid) || (a.url && a.url === b.url);
 
 // ---------- state ----------
-const S = {
+const S = { routesHidden: (() => { try { return localStorage.getItem('threads.routesHidden') === '1'; } catch { return false; } })(),
   token: localStorage.getItem('threads.token') || '',
   theme: localStorage.getItem('threads.theme') || 'midnight',
   sections: [], chats: [], settings: {},
@@ -1959,11 +1962,28 @@ function usageBars(rows, keyOf, labelOf, max = 8) {
   if (!list.length) return '<p class="muted" style="margin:4px 2px">Nothing yet.</p>';
   return list.map(([k, e]) => `<div class="ub"><span class="ub-l">${esc(labelOf(k))}</span><span class="ub-bar" style="width:${Math.max(6, Math.round((e.n / top) * 100))}%">${Object.keys(AI_NAME).filter((a) => e.by[a]).map((a) => `<i style="flex:${e.by[a]};background:${AI_COLOR[a]}" title="${esc(AI_NAME[a])}: ${e.by[a]}"></i>`).join('')}</span><b class="ub-n">${e.n}</b></div>`).join('');
 }
+// How I Use AI (threads-46, Threads Hub 2.4): the routing table from claude/threads-hub-instruction-book.md (change both).
+const AI_ROUTES = [
+  ['Scoping a project or a big change', 'claude', 'Claude · Opus', 'The idea matters most'],
+  ['Building and shipping', 'claude', 'Claude · Sonnet', 'Opus if the same bug survives two tries'],
+  ['Quick questions, IT lookups, error meanings', 'gemini', 'Gemini', 'Free, strong web and YouTube lookups'],
+  ['Rewording, emails, short writing', 'gemini', 'Gemini or ChatGPT', 'Small stuff'],
+  ['Long research, video or doc summaries', 'gemini', 'Gemini', 'It can write back to Threads itself'],
+  ['Idea while driving or busy', 'other', 'Siri: "Threads Idea"', 'Lands in the Inbox, tagged Voice'],
+  ['Needs your history or project context', 'claude', 'Claude (or Gemini)', 'Both read Threads through the connector'],
+  ['INC client or company data', 'none', 'No AI', 'Rule-based, on-device tools only'],
+];
+function aiRouteCard() {
+  return `<div class="glass us-box ai-route">${AI_ROUTES.map(([job, a, who, why]) => `<div class="ar-row"><span class="ar-job">${esc(job)}</span><span class="ar-who"><span class="us-dot" style="background:${a === 'none' ? '#e5484d' : AI_COLOR[a] || AI_COLOR.other}"></span><b>${esc(who)}</b><small>${esc(why)}</small></span></div>`).join('')}
+    <p class="ar-foot">Gemini reads and writes Threads with the connector. ChatGPT uses <b>Copy for AI</b> → <b>Paste Update</b>. Short chats save Claude credits: wrap up around 10 updates.</p></div>`;
+}
+function openAiRoutes() { openSheet(`<h2>How I Use AI</h2>${aiRouteCard()}<button class="btn ghost" data-act="go" data-r="usage" style="margin-top:12px">📊 Open AI Usage</button>`); }
 function usageHTML() {
   const range = S.usageRange || 'week', rows0 = S.usage || [];
   const from = range === 'week' ? weekStart(new Date()) : new Date(Date.now() - (range === '4w' ? 28 : 91) * 864e5);
   const rows = rows0.filter((r) => new Date(r.at) >= from);
   const head = `<header class="ph"><h1>AI Usage</h1><span class="muted">How you use Claude, Muse, Gemini and ChatGPT. Real logged sessions only.</span></header>
+    <section class="blk"><div class="blk-h"><h2>How I Use AI</h2><button class="lnkbtn" data-act="ai-routes-fold">${S.routesHidden ? 'Show' : 'Hide'}</button></div>${S.routesHidden ? '' : aiRouteCard()}</section>
     <div class="chips us-range">${USAGE_RANGES.map(([k, l]) => `<button class="chip${k === range ? ' on' : ''}" data-act="usage-range" data-k="${k}">${l}</button>`).join('')}</div>`;
   if (!S.usageAt) return `<div class="page">${head}<p class="muted" style="margin:20px 4px">Loading the log…</p></div>`;
   if (S.usageErr) return `<div class="page">${head}<div class="empty-card">${esc(S.usageErr)} <button class="lnkbtn" data-act="usage-reload">Try Again</button></div></div>`;
@@ -4362,7 +4382,7 @@ function openSettings(page) {
     return;
   }
   openSheet(`<h2>Settings</h2>${SET_ROWS.map((g) => `<div class="ios-group">${g.map(([k, ic, col, t]) => `<button class="ios-row" data-act="set-page" data-k="${k}"><span class="ios-ic" style="background:${col}">${ic}</span><span class="ios-t"><b>${t}</b></span><span class="ios-v">${esc(setValue(k))}</span>${ICON.chev}</button>`).join('')}</div>`).join('')}
-    <div class="ios-group"><button class="ios-row" data-act="go" data-r="usage"><span class="ios-ic" style="background:#30a46c">📊</span><span class="ios-t"><b>AI Usage</b></span>${ICON.chev}</button><button class="ios-row" data-act="go" data-r="guide"><span class="ios-ic" style="background:#bf5af2">🧭</span><span class="ios-t"><b>Guide</b></span>${ICON.chev}</button></div>
+    <div class="ios-group"><button class="ios-row" data-act="ai-routes"><span class="ios-ic" style="background:#d97757">🧭</span><span class="ios-t"><b>How I Use AI</b></span>${ICON.chev}</button><button class="ios-row" data-act="go" data-r="usage"><span class="ios-ic" style="background:#30a46c">📊</span><span class="ios-t"><b>AI Usage</b></span>${ICON.chev}</button><button class="ios-row" data-act="go" data-r="guide"><span class="ios-ic" style="background:#bf5af2">🧭</span><span class="ios-t"><b>Guide</b></span>${ICON.chev}</button></div>
     <div class="ios-group"><button class="ios-row danger" data-act="signout"><span class="ios-t"><b>Sign Out on This Device</b></span></button></div>
     <p class="meta">${APP_VERSION}</p>`);
 }
@@ -4780,6 +4800,8 @@ const A = {
   'pu-save': () => savePaste(),
   'usage-range': (el) => { S.usageRange = el.dataset.k; renderContent(); },
   'usage-reload': () => { S.usageAt = 0; renderContent(); },
+  'ai-routes': () => openAiRoutes(),
+  'ai-routes-fold': () => { S.routesHidden = !S.routesHidden; try { localStorage.setItem('threads.routesHidden', S.routesHidden ? '1' : ''); } catch {} renderContent(); },
   'voice-idea': () => openVoiceIdea(),
   'mic': (el) => micToggle(el),
   'vi-save': () => saveVoiceIdea(),
