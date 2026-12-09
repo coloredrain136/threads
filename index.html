@@ -1201,7 +1201,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-48'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-49'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1473,6 +1473,8 @@ const allChatsIn = (s) => { const ids = new Set([s.id, ...descendants(s.id)]); r
 // threads-48: real app icons. Tries the project's live app (or <slug>.zerogee.dev) for icon-180.png, then
 // apple-touch-icon.png; doc.icon_url wins. The emoji (or first letter) shows underneath until one loads.
 const icBad = new Set();
+let icGood = {}; try { icGood = JSON.parse(localStorage.getItem('threads.icons') || '{}') || {}; } catch (e) {}
+window.icOk = (img) => { img.parentNode.classList.add('has-img'); try { const o = new URL(img.src).origin; if (icGood[o] !== img.src) { icGood[o] = img.src; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} };
 const isProjLike = (s) => s && !s.is_inbox && !sysOf(s) && (!s.parent_id || !!parentProj(s) || projects().includes(s));
 const iconSrcs = (s) => {
   if (!isProjLike(s)) return [];
@@ -1481,11 +1483,11 @@ const iconSrcs = (s) => {
   let o = null;
   try { const l = appLink(d); if (l) { const u = new URL(l.url); if (/(^|\.)zerogee\.dev$|\.vercel\.app$/.test(u.hostname)) o = u.origin; } } catch (e) {}
   if (!o && slugOf(s)) o = `https://${slugOf(s)}.zerogee.dev`;
-  if (o) out.push(o + '/icon-180.png', o + '/apple-touch-icon.png');
+  if (o) { const hit = icGood[o]; if (hit) out.push(hit); out.push(...['icon-180.png', 'apple-touch-icon.png', 'icon-192.png', 'icons/icon-192.png', 'icons/icon-180.png', 'icons/apple-touch-icon.png'].map((f) => `${o}/${f}`).filter((u) => u !== hit)); }
   return out.filter((u) => !icBad.has(u));
 };
-window.icNext = (img) => { icBad.add(img.src); const l = (img.dataset.s || '').split('|').filter((u) => u && !icBad.has(u)); if (l.length) { img.dataset.s = l.slice(1).join('|'); img.src = l[0]; } else img.remove(); };
-const appImg = (s) => { const l = iconSrcs(s); return l.length ? `<img class="aimg" src="${esc(l[0])}" data-s="${esc(l.slice(1).join('|'))}" onerror="icNext(this)" onload="this.parentNode.classList.add('has-img')" alt="" loading="lazy" decoding="async">` : ''; };
+window.icNext = (img) => { icBad.add(img.src); try { const o = new URL(img.src).origin; if (icGood[o] === img.src) { delete icGood[o]; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} const l = (img.dataset.s || '').split('|').filter((u) => u && !icBad.has(u)); if (l.length) { img.dataset.s = l.slice(1).join('|'); img.src = l[0]; } else img.remove(); };
+const appImg = (s) => { const l = iconSrcs(s); return l.length ? `<img class="aimg" src="${esc(l[0])}" data-s="${esc(l.slice(1).join('|'))}" onerror="icNext(this)" onload="icOk(this)" alt="" loading="lazy" decoding="async">` : ''; };
 const icFallback = (s) => s.icon ? esc(s.icon) : (isProjLike(s) ? `<span class="ic-l">${esc(String(s.name || '?').trim().charAt(0).toUpperCase())}</span>` : ICON.folder);
 const gIcon = (s) => `<span class="gicon">${icFallback(s)}${appImg(s)}</span>`;
 
