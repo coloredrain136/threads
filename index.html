@@ -140,6 +140,10 @@ body.v-detail .main{padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
 .srow.on,.sproj.on{background:var(--hi);color:var(--ink)}
 .srow.on svg{color:var(--dawn)}
 .srow .ncount{font-style:normal;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:color-mix(in srgb,var(--danger) 85%,transparent);color:#fff;font:700 11px/18px system-ui;text-align:center}
+.gicon,.hw-ic{position:relative;overflow:hidden}
+.gicon .aimg,.hw-ic .aimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;background:var(--card,#111)}
+.gicon.has-img,.hw-ic.has-img{background:none!important;box-shadow:none}
+.ic-l{font-weight:700;font-size:.85em;opacity:.8}
 .sproj .gicon{width:22px;height:22px;min-width:22px;border-radius:6px;font-size:13px}
 .sproj .gicon svg{width:13px;height:13px}
 .sproj .new{font-style:normal;font-size:10px;font-weight:750;color:var(--dawn);letter-spacing:.02em}
@@ -1197,7 +1201,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-47'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-48'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1466,7 +1470,24 @@ const pins = () => active().filter((c) => c.pinned).sort(bySort('pin_position'))
 const colorCls = (c) => (c ? ` c-${c}` : '');
 const docOf = (s) => (s?.doc && typeof s.doc === 'object' ? s.doc : {});
 const allChatsIn = (s) => { const ids = new Set([s.id, ...descendants(s.id)]); return active().filter((c) => ids.has(secOf(c)?.id)); };
-const gIcon = (s) => `<span class="gicon">${s.icon ? esc(s.icon) : ICON.folder}</span>`;
+// threads-48: real app icons. Tries the project's live app (or <slug>.zerogee.dev) for icon-180.png, then
+// apple-touch-icon.png; doc.icon_url wins. The emoji (or first letter) shows underneath until one loads.
+const icBad = new Set();
+const isProjLike = (s) => s && !s.is_inbox && !sysOf(s) && (!s.parent_id || !!parentProj(s) || projects().includes(s));
+const iconSrcs = (s) => {
+  if (!isProjLike(s)) return [];
+  const d = normDoc(s), out = [];
+  if (s.doc && s.doc.icon_url) out.push(String(s.doc.icon_url));
+  let o = null;
+  try { const l = appLink(d); if (l) { const u = new URL(l.url); if (/(^|\.)zerogee\.dev$|\.vercel\.app$/.test(u.hostname)) o = u.origin; } } catch (e) {}
+  if (!o && slugOf(s)) o = `https://${slugOf(s)}.zerogee.dev`;
+  if (o) out.push(o + '/icon-180.png', o + '/apple-touch-icon.png');
+  return out.filter((u) => !icBad.has(u));
+};
+window.icNext = (img) => { icBad.add(img.src); const l = (img.dataset.s || '').split('|').filter((u) => u && !icBad.has(u)); if (l.length) { img.dataset.s = l.slice(1).join('|'); img.src = l[0]; } else img.remove(); };
+const appImg = (s) => { const l = iconSrcs(s); return l.length ? `<img class="aimg" src="${esc(l[0])}" data-s="${esc(l.slice(1).join('|'))}" onerror="icNext(this)" onload="this.parentNode.classList.add('has-img')" alt="" loading="lazy" decoding="async">` : ''; };
+const icFallback = (s) => s.icon ? esc(s.icon) : (isProjLike(s) ? `<span class="ic-l">${esc(String(s.name || '?').trim().charAt(0).toUpperCase())}</span>` : ICON.folder);
+const gIcon = (s) => `<span class="gicon">${icFallback(s)}${appImg(s)}</span>`;
 
 // ---------- server ----------
 async function api(path, opts = {}) {
@@ -2125,7 +2146,7 @@ const namingCount = () => new Set([...needsNaming(), ...unfiled()].map((c) => c.
 function nmRow(c) {
   const href = linkFor(c), s = topOf(secOf(c));
   return `<div class="nm"><div class="nm-t"><b>${esc(c.name)}</b><span>${s && !s.is_inbox ? `${esc(s.name)} · ` : ''}Rename to <code>${esc(c.suggest)}</code></span></div>
-    <div class="nm-a"><button class="act" data-act="copy-text" data-t="${esc(c.suggest)}" data-msg="Name copied. Rename the chat in Claude, then sync.">${ICON.copy}Copy name</button>${href ? `<a class="act" href="${esc(href)}"${linkTarget()} data-act="open" data-id="${c.id}">${ICON.go}Open</a>` : ''}</div></div>`;
+    <div class="nm-a"><button class="act" data-act="copy-text" data-t="${esc(c.suggest)}" data-msg="Name copied. Rename the chat in Claude, then tap Renamed.">${ICON.copy}Copy name</button><button class="act pri" data-act="nm-done" data-id="${c.id}" title="I renamed it in Claude">${ICON.check}Renamed</button>${href ? `<a class="act" href="${esc(href)}"${linkTarget()} data-act="open" data-id="${c.id}">${ICON.go}Open</a>` : ''}</div></div>`;
 }
 // ---------- Inbox (threads-32): ideas up front, chats with a suggested home, bundles ----------
 const reEsc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -2133,7 +2154,7 @@ const triMap = () => (S.settings.triage && typeof S.settings.triage.chats === 'o
 function homeTarget(to) {
   if (SYS_KEYS.includes(to)) return { sys: to, name: SYSTEM[to].name, icon: SYSTEM[to].icon };
   const x = projects().find((y) => slugOf(y) === to);
-  return x ? { s: x, name: x.name, icon: x.icon || '📁' } : null;
+  return x ? { s: x, name: x.name, icon: x.icon || '' } : null;
 }
 // The app's own guess when a sync hasn't suggested anything: a project named in the title, a shortcut, an idea, else General.
 function guessHome(c) {
@@ -2984,7 +3005,7 @@ function hubWaiting() {
   for (const c of ideasList().filter((c) => c.kind === 'voice').slice(0, 3)) rows.push(`<div class="hw-row"><span class="hw-ic">🎙️</span><span class="hw-t"><b>${esc(ideaName(c))}</b><small>Voice idea${c.created_at ? ' · ' + esc(ago(c.created_at)) : ''}</small></span><button class="act" data-act="go" data-r="triage">Scope</button></div>`);
   for (const p of projects().filter((p) => !sysOf(p))) for (const u of aiWaiting(p)) rows.push(`<div class="hw-row"><span class="hw-ic">🤖</span><span class="hw-t"><b>${esc(AI_NAME[u.ai] || 'AI')}: ${esc(firstLine(u.done))}</b><small>AI Update on ${esc(p.name)} · not picked up</small></span><button class="act" data-act="proj" data-id="${p.id}">Open</button></div>`);
   const mine = deckList().filter(isMine);
-  for (const p of mine.slice(0, 4)) rows.push(`<div class="hw-row"><span class="hw-ic">${esc(p.icon || '🧵')}</span><span class="hw-t"><b>${esc(p.name)}</b><small>${esc(youify(normDoc(p).next || 'Your move'))}</small></span><button class="act" data-act="proj" data-id="${p.id}">Open</button></div>`);
+  for (const p of mine.slice(0, 4)) rows.push(`<div class="hw-row"><span class="hw-ic">${icFallback(p)}${appImg(p)}</span><span class="hw-t"><b>${esc(p.name)}</b><small>${esc(youify(normDoc(p).next || 'Your move'))}</small></span><button class="act" data-act="proj" data-id="${p.id}">Open</button></div>`);
   const more = mine.length > 4 ? `<button class="lnkbtn hw-more" data-act="home-tab" data-k="${DEFAULT_SECTOR}">${mine.length - 4} more in Builds</button>` : '';
   return { n: rows.length + Math.max(0, mine.length - 4), html: rows.length ? `<div class="glass hw">${rows.join('')}${more}</div>` : '<div class="empty-card">Nothing waiting on you. Nice.</div>' };
 }
@@ -3028,7 +3049,7 @@ function sectorPageHTML(id, tabs) {
       ${waits.length ? `<div class="blk-h"><h2>AI Updates Waiting</h2><span class="muted">${waits.length}</span></div><div class="glass hw">${waits.map(([p, u]) => `<div class="hw-row"><span class="hw-ic">🤖</span><span class="hw-t"><b>${esc(AI_NAME[u.ai] || 'AI')}: ${esc(firstLine(u.done))}</b><small>${esc(p.name)}</small></span><button class="act" data-act="proj" data-id="${p.id}">Open</button></div>`).join('')}</div>` : ''}
       ${rules.length ? `<details class="glass sec-rules"><summary>${ICON.chev}Rules for ${esc(x.name)}</summary><ul class="sec-list">${rules.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
     </div><div class="hub-col">
-      <div class="blk-h"><h2>Projects</h2><span class="muted">${ps.length}</span></div>${ps.length ? `<div class="glass hw">${ps.map((p) => `<div class="hw-row"><span class="hw-ic">${esc(p.icon || '🧵')}</span><span class="hw-t"><b>${esc(p.name)}</b><small>${esc(TIER_NAME[tierOf(p)])}${normDoc(p).next ? ' · ' + esc(youify(normDoc(p).next)) : ''}</small></span><button class="act" data-act="proj" data-id="${p.id}">Open</button></div>`).join('')}</div>` : `<div class="empty-card">No projects in ${esc(x.name)} yet. Pick ${esc(x.name)} as the sector in a project's Edit sheet.</div>`}
+      <div class="blk-h"><h2>Projects</h2><span class="muted">${ps.length}</span></div>${ps.length ? `<div class="glass hw">${ps.map((p) => `<div class="hw-row"><span class="hw-ic">${icFallback(p)}${appImg(p)}</span><span class="hw-t"><b>${esc(p.name)}</b><small>${esc(TIER_NAME[tierOf(p)])}${normDoc(p).next ? ' · ' + esc(youify(normDoc(p).next)) : ''}</small></span><button class="act" data-act="proj" data-id="${p.id}">Open</button></div>`).join('')}</div>` : `<div class="empty-card">No projects in ${esc(x.name)} yet. Pick ${esc(x.name)} as the sector in a project's Edit sheet.</div>`}
       <div class="blk-h"><h2>Recent AI</h2></div>${recent.length ? `<div class="glass us-box">${recent.map((r) => `<div class="us-row"><span class="us-dot" style="background:${AI_COLOR[r.ai] || AI_COLOR.other}"></span><span class="us-t"><b>${esc(r.task)}</b><small>${esc(AI_NAME[r.ai] || 'AI')} · ${esc(ago(r.at))}</small></span></div>`).join('')}</div>` : '<p class="muted" style="margin:2px 4px">No sessions logged here yet.</p>'}
     </div></div></div>`;
 }
@@ -3141,7 +3162,7 @@ function triageHTML() {
       ${n ? `<div class="bundlebar glass"><b>${n} selected</b><span class="sp"></span><button class="act pri" data-act="bundle-open"${n < 2 ? ' disabled' : ''}>🎫 Bundle</button><button class="act" data-act="bundle-clear">Clear</button></div>` : ''}
       ${uf.length ? `<div class="dn glass">${uf.map(ufRow).join('')}</div><p class="muted inbox-hint">File It sends a chat where the arrow points. Tap the circles to pick chats that belong together, then Bundle them.</p>` : '<div class="empty-card">Every chat has a home.</div>'}</section>
     <section class="blk"><div class="blk-h"><h2>Rename in Claude</h2><span class="muted">${nm.length}</span></div>
-      <p class="muted" style="font-size:13px;margin:-4px 2px 2px">Titles should be <code>Name - Scope</code> or <code>Name - Build N</code> (N = which build chat). Rename in Claude and the next sync picks it up.</p>
+      <p class="muted" style="font-size:13px;margin:-4px 2px 2px">Titles should be <code>Name - Scope</code> or <code>Name - Build N</code> (N = which build chat). Rename it in Claude, then tap Renamed. No sync needed.</p>
       ${nm.length ? `<div class="dn glass">${nm.map(nmRow).join('')}</div>` : '<div class="empty-card">Every synced chat has a proper name.</div>'}</section>
     <section class="blk"><div class="blk-h"><h2>Folders</h2></div><div class="dn glass">${SYS_KEYS.map(sys).join('')}</div></section></div>`;
 }
@@ -4521,7 +4542,7 @@ function openSectorEdit(id) {
       <button class="btn ghost" data-act="sector-copy">${ICON.clip}Copy Instructions</button></div>
     <label class="field"><span>Rules (one per line)</span><textarea class="notes" id="sx-rules" style="min-height:90px">${esc((x.rules || []).join('\n'))}</textarea></label>
     <label class="field"><span>Context Doc</span><input class="inp" id="sx-doc" value="${esc(x.context_doc || '')}" placeholder="claude/context-${esc(x.id.replace(/^sec-/, ''))}.md" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <div class="field"><span>Projects (${ps.length})</span><div class="sec-projs">${ps.length ? ps.map((p) => `<button class="tagx" data-act="proj" data-id="${p.id}">${p.icon ? esc(p.icon) + ' ' : ''}${esc(p.name)}</button>`).join('') : '<span class="muted">None yet. Pick this sector in a project\'s Edit sheet.</span>'}</div></div>
+    <div class="field"><span>Projects (${ps.length})</span><div class="sec-projs">${ps.length ? ps.map((p) => `<button class="tagx" data-act="proj" data-id="${p.id}">${esc(p.name)}</button>`).join('') : '<span class="muted">None yet. Pick this sector in a project\'s Edit sheet.</span>'}</div></div>
     <p class="err" id="sx-err"></p>
     <button class="btn" data-act="sector-save" data-id="${esc(x.id)}">Save Sector</button>`);
 }
@@ -4947,6 +4968,12 @@ const A = {
     el.classList.toggle('closed', c);
     box.classList.toggle('closed', c);
     box.inert = c;
+  },
+  'nm-done': (el) => { // threads-48: renaming in Claude no longer needs another sync to clear it
+    const c = S.chats.find((x) => x.id === el.dataset.id); if (!c || !c.suggest) return;
+    const prev = { name: c.name, suggest: c.suggest }; c.name = c.suggest; c.suggest = null; render();
+    push([{ op: 'patch', table: 'chats', rows: [{ id: c.id, name: c.name, suggest: null }] }]);
+    toastUndo(`Renamed to ${c.name}`, () => { Object.assign(c, prev); render(); push([{ op: 'patch', table: 'chats', rows: [{ id: c.id, ...prev }] }]); });
   },
   'tier-menu': (el) => openTierMenu(el.dataset.id),
   'tier-set': (el) => setTier(el.dataset.id, el.dataset.v),
