@@ -1201,7 +1201,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-49'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-50'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1952,7 +1952,7 @@ const GUIDE = [
   ['next', '🎯', 'Next Step', 'The one thing that happens next on this project, and whose turn it is. Builds and syncs set it; Done hands it to Claude.', ['Waiting on You', 'Done']],
   ['plans', '📌', 'Plans', 'Ideas saved for later. In any Builds chat, mention an idea and say it\'s for later: Claude saves it here. Start Next Chat puts them in the next build chat\'s first message.', ['Add', '✓ removes']],
   ['chats', '💬', 'Chats', 'Every Claude chat for this project. The current build chat is marked; tapping a chat opens it in the Claude app.', ['Open']],
-  ['docs', '📄', 'Docs', 'Your Builds docs (scope, build log, carryover, plans), synced by Claude and filed under their project. Say "sync docs" in a Builds chat to refresh them. Read-only here: edits happen in Claude.', ['sync docs']],
+  ['docs', '📄', 'Docs', 'Each project\'s Scope, Build Log and Carryover, synced by Claude. Tap one for a short summary or the full doc. Say "sync docs" in a Builds chat to refresh them. Read-only here: edits happen in Claude. (The full Docs page moves to the brain at zerogee.dev.)', ['sync docs']],
   ['links', '🔗', 'Links', 'The four links every project should have: the live app, GitHub, Vercel and Supabase.', ['Live', 'GitHub', 'Vercel', 'Supabase']],
   ['health', '🩺', 'Health', 'Is the site up, and does its version match the latest build? Threads checks every day and when you open it. Up means the site answers, not that every feature works.', ['Up', 'Down', 'Recheck']],
   ['builds', '🧱', 'Builds', 'The latest builds, newest first, with one line on what each changed.', ['threads-29']],
@@ -2511,7 +2511,7 @@ function renderTop() {
   else if (S.route === 'project' && secById(S.pid)) top.innerHTML = back(S.back === 'projects' ? 'Projects' : S.back === 'triage' ? 'Inbox' : S.back === 'shipped' ? 'Shipped' : 'Home');
   else if (S.route === 'archive') top.innerHTML = back('Archived Chats');
   else if (S.route === 'group' && secById(S.gid)) top.innerHTML = `${back(esc(secById(S.gid).name))}${duoOn() ? '' : `<button class="add-btn" data-act="add" aria-label="Add">${ICON.plus}<span>Add</span></button>`}`;
-  else if (S.route === 'docs' || S.route === 'guide' || S.route === 'usage') top.innerHTML = back(S.route === 'docs' ? 'Docs' : S.route === 'usage' ? 'AI Usage' : 'Guide');
+  else if (S.route === 'guide') top.innerHTML = back('Guide');
   else if (duoOn()) top.innerHTML = `<h1>${{ home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox' }[S.route] || 'Threads'}</h1>`;
   else {
     const t = { home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox' }[S.route] || 'Threads';
@@ -2539,9 +2539,7 @@ function renderSide() {
       ${foldBox(t, `<div class="slist" data-tier="${t}">${nestedIn(t).map(([x, d]) => sideProj(x, d)).join('')}</div>
       ${t === 'archived' ? `<button class="srow sub${on('archive')}" data-act="go" data-r="archive" title="Archived Chats">${ICON.archive}<span class="lbl">Archived Chats</span><small>${na || ''}</small></button>` : ''}`)}`;
   };
-  const more = `<button class="srow${on('docs')}" data-act="go" data-r="docs" title="Docs"><span class="sic">📄</span><span class="lbl">Docs</span><small>${(S.docs || []).length || ''}</small></button>
-    <button class="srow${on('guide')}" data-act="go" data-r="guide" title="Guide"><span class="sic">🧭</span><span class="lbl">Guide</span></button>
-    <button class="srow${on('usage')}" data-act="go" data-r="usage" title="AI Usage"><span class="sic">📊</span><span class="lbl">AI Usage</span></button>
+  const more = `<button class="srow${on('guide')}" data-act="go" data-r="guide" title="Guide"><span class="sic">🧭</span><span class="lbl">Guide</span></button>
     ${['general', 'shortcuts', 'sync'].map(sysRow).join('')}
     ${p.length ? `<div class="sh sub${folds.has('pins') ? ' closed' : ''}" data-act="fold" data-v="pins" role="button">${ICON.chev}<span>Pinned</span></div>${foldBox('pins', `<div id="spins">${p.map(pinRow).join('')}</div>`)}` : ''}
     ${tierFold('shipped', 'Shipped Projects')}${tierFold('hold', 'On Hold')}${tierFold('backlog', 'Backlog')}${tierFold('archived', 'Archived')}`;
@@ -2760,9 +2758,7 @@ function renderMain() {
   if (S.filter) el.innerHTML = searchHTML();
   else if (s && !s.is_inbox) el.innerHTML = projectHTML(s);
   else if (S.route === 'triage') el.innerHTML = triageHTML();
-  else if (S.route === 'docs') el.innerHTML = docsPageHTML();
   else if (S.route === 'guide') el.innerHTML = guideHTML();
-  else if (S.route === 'usage') { el.innerHTML = usageHTML(); if (!S.usageAt || Date.now() - S.usageAt > 60000) loadUsage(); }
   else if (S.route === 'group' && secById(S.gid)) el.innerHTML = sysPageHTML(secById(S.gid));
   else if (S.route === 'archive') el.innerHTML = archiveHTML();
   else if (S.route === 'shipped') el.innerHTML = shippedHTML();
@@ -2978,11 +2974,9 @@ function homeTabsHTML() {
   return `<div class="hub-tabs" role="tablist">${tabs.map(([k, i, l]) => `<button class="hub-tab${S.homeTab === k ? ' on' : ''}" role="tab" aria-selected="${S.homeTab === k}" data-act="home-tab" data-k="${esc(k)}"><span>${esc(i)}</span>${esc(l)}</button>`).join('')}</div>`;
 }
 function homeHTML() {
-  if (S.homeTab !== 'hub' && !sectors().some((x) => x.id === S.homeTab)) S.homeTab = 'hub';
-  const tabs = homeTabsHTML();
-  if (S.homeTab === DEFAULT_SECTOR) return deckHTML(tabs);
-  if (S.homeTab === 'hub') return hubHTML(tabs);
-  return sectorPageHTML(S.homeTab, tabs);
+  // threads-50 (Hub Rebuild step 4): Threads is Builds only again. No Hub/sector tabs; Home is the Builds deck.
+  S.homeTab = DEFAULT_SECTOR;
+  return deckHTML('');
 }
 // Context docs: read once per 5 min, then pull bullets out of a section ("What's going on now", "Rules"…).
 function loadCtx() {
@@ -3143,7 +3137,7 @@ function shippedHTML() {
   </div>`;
 }
 function projectsHTML() {
-  return `<div class="page"><div class="plist glass pg-links"><button class="prow" data-act="go" data-r="docs"><span class="gicon">📄</span><span class="prow-t"><b>Docs</b><span>${(S.docs || []).length} files from your Builds project</span></span></button><button class="prow" data-act="go" data-r="guide"><span class="gicon">🧭</span><span class="prow-t"><b>Guide</b><span>How every part of Threads works</span></span></button><button class="prow" data-act="go" data-r="usage"><span class="gicon">📊</span><span class="prow-t"><b>AI Usage</b><span>How you use Claude, Muse, Gemini and ChatGPT</span></span></button></div>${TIERS.map(([t, label]) => {
+  return `<div class="page"><div class="plist glass pg-links"><button class="prow" data-act="go" data-r="guide"><span class="gicon">🧭</span><span class="prow-t"><b>Guide</b><span>How every part of Threads works</span></span></button></div>${TIERS.map(([t, label]) => {
     const list = projectsIn(t);
     return `<section class="blk"><div class="blk-h"><h2>${label}</h2><span class="muted">${list.length}</span></div><div class="plist glass"><div class="slist" data-tier="${t}">${nestedIn(t).map(([s, dp]) => {
       const h = health(s), d = normDoc(s), line = d.next ? `Next: ${d.next}` : d.now || syncOf(s).build || TIER_HINT[t];
@@ -3331,7 +3325,7 @@ function projectHTML(s) {
   const hero = `<header class="hero2 glass${colorCls(colorOf(s))}">
     ${chainOf(s).length ? `<div class="crumbs">${chainOf(s).map((x, i) => `<button class="crumb" data-act="proj" data-id="${x.id}">${gIcon(x)}${i ? '' : 'Part of '}${esc(x.name)}${ICON.go}</button>`).join('')}</div>` : ''}
     <div class="hero-top">${gIcon(s)}<div class="hero-t"><h1>${esc(s.name)}</h1>
-      <div class="pj-sub"><button class="tierbtn" data-act="tier-menu" data-id="${s.id}" title="Move to another tier">${TIER_NAME[tier]}${ICON.chev}</button><button class="tagx sec-chip" data-act="sector-edit" data-id="${esc(sectorOf(s).id)}" title="Sector">${esc(sectorOf(s).icon || '')} ${esc(sectorOf(s).name)}</button>${isNow(s) ? '<span class="tagx now">Building Now</span>' : ''}${sy.build ? `<code>${esc(sy.build)}</code>` : ''}${sy.deployed === false ? '<span class="tagx warn">Not deployed</span>' : ''}${liveChip(s)}</div></div>
+      <div class="pj-sub"><button class="tierbtn" data-act="tier-menu" data-id="${s.id}" title="Move to another tier">${TIER_NAME[tier]}${ICON.chev}</button>${isNow(s) ? '<span class="tagx now">Building Now</span>' : ''}${sy.build ? `<code>${esc(sy.build)}</code>` : ''}${sy.deployed === false ? '<span class="tagx warn">Not deployed</span>' : ''}${liveChip(s)}</div></div>
       <button class="more" data-act="pj-actions" data-id="${s.id}" aria-label="More actions for ${esc(s.name)}" title="More actions">${ICON.more}</button></div>
     ${d.now ? `<p class="hero-now clamp2">${esc(youify(d.now))}</p>` : ''}
     <div class="hero-a">${app ? `<a class="act${tier === 'shipped' ? '' : ' pri'}" href="${esc(app.url)}" target="_blank" rel="noopener" data-act="ext">${LINK_ICON.live}Open App</a>` : ''}
@@ -3742,7 +3736,7 @@ const buildsProject = () => S.settings.sync?.project_id || BUILDS_PROJECT;
 // threads-31: Sync is a menu of every kind of sync, each with what it touches. Nothing is copied until you pick one.
 const SYNCS = [
   ['threads', '🔄', 'Sync Threads', 'Chats and project status: files new chats, refreshes every card. Weekly-ish.', ['Chats', 'Projects', 'Health']],
-  ['docs', '📄', 'Sync Docs', 'Copies every Builds doc into Threads (Docs page + each project). After big doc changes.', ['Scopes', 'Build Logs', 'Playbook']],
+  ['docs', '📄', 'Sync Docs', 'Copies every Builds doc into Threads (each project\'s Docs tile). After big doc changes.', ['Scopes', 'Build Logs', 'Playbook']],
   ['project', '🎯', 'Sync a Project', 'One card looks off: refreshes just that project from its chats and docs.', ['One Project']],
   ['deep', '🧹', 'Deep Sync', 'Full cleanup of one project: reads every chat, fixes its docs, asks you questions.', ['Every Chat', 'Docs', 'Questions']],
 ];
@@ -4425,7 +4419,6 @@ function openGroupForm(id, parentId, tier) {
     <p class="err" id="g-err"></p>
     <button class="btn" data-act="g-save" data-id="${s?.id || ''}">${s ? 'Save group' : 'Create group'}</button>
     ${s ? `<button class="btn ghost" data-act="sec-new-sub" data-id="${s.id}">${ICON.plus}Add a group inside this one</button>` : ''}
-    ${s && !s.is_inbox && !s.parent_id && !sysOf(s) ? `<div class="field"><span>Sector</span><div class="picker" id="g-sector">${sectors().map((x) => `<button class="pick${sectorOf(s).id === x.id ? ' on' : ''}" data-act="pick" data-v="${esc(x.id)}">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.name)}</button>`).join('')}</div></div>` : ''}
     ${s && !s.is_inbox && !s.parent_id && !sysOf(s) ? `<div class="field"><span>Parent Project (makes this a sub-project; two levels at most)</span><div class="picker" id="g-pparent"><button class="pick${!parentProj(s) ? ' on' : ''}" data-act="pick" data-v="">None: a project of its own</button>${projects().filter((x) => okParentFor(s, x)).map((x) => `<button class="pick${parentProj(s) === x ? ' on' : ''}" data-act="pick" data-v="${esc(slugOf(x))}">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.name)}</button>`).join('')}</div></div>` : ''}
     ${s && !s.is_inbox && !s.parent_id ? `<button class="btn ghost" data-act="tier-menu" data-id="${s.id}">${ICON.stack}Tier: ${TIER_NAME[tierOf(s)]}</button>` : ''}
     ${s && !s.is_inbox && s.parent_id ? `<button class="btn ghost" data-act="sec-archive" data-id="${s.id}">${ICON.archive}Archive group</button>` : ''}${del}`);
@@ -4494,7 +4487,6 @@ function deleteGroup(id, btn) {
 // Settings
 // threads-31: Settings looks like iPhone Settings: grouped rows with colored icons; each row opens its page.
 const SET_ROWS = [
-  [['sectors', '🗂️', '#ff9f0a', 'Sectors']],
   [['theme', '🎨', '#5e5ce6', 'Theme'], ['links', '🔗', '#0a84ff', 'Open Items With'], ['duo', '📱', '#30b0c7', 'iPhone Duo Layout']],
   [['sync', '🔄', '#34c759', 'Sync'], ['connector', '🔌', '#ff9f0a', 'Threads Connector'], ['widget', '🧩', '#ff375f', 'Home Screen Widget']],
   [['health', '🩺', '#ff453a', 'Health'], ['tools', '🛠️', '#8e8e93', 'All Tools'], ['import', '📥', '#64d2ff', 'Import Chats']],
@@ -4509,14 +4501,13 @@ function setValue(k) {
   return '';
 }
 function openSettings(page) {
-  if (page === 'sectors') return openSectors();
   const all = settingsSections();
   if (page && all[page]) {
     openSheet(`<button class="ios-back" data-act="settings">${ICON.back || '‹'}Settings</button>${all[page]}`);
     return;
   }
   openSheet(`<h2>Settings</h2>${SET_ROWS.map((g) => `<div class="ios-group">${g.map(([k, ic, col, t]) => `<button class="ios-row" data-act="set-page" data-k="${k}"><span class="ios-ic" style="background:${col}">${ic}</span><span class="ios-t"><b>${t}</b></span><span class="ios-v">${esc(setValue(k))}</span>${ICON.chev}</button>`).join('')}</div>`).join('')}
-    <div class="ios-group"><button class="ios-row" data-act="ai-routes"><span class="ios-ic" style="background:#d97757">🧭</span><span class="ios-t"><b>How I Use AI</b></span>${ICON.chev}</button><button class="ios-row" data-act="go" data-r="usage"><span class="ios-ic" style="background:#30a46c">📊</span><span class="ios-t"><b>AI Usage</b></span>${ICON.chev}</button><button class="ios-row" data-act="go" data-r="guide"><span class="ios-ic" style="background:#bf5af2">🧭</span><span class="ios-t"><b>Guide</b></span>${ICON.chev}</button></div>
+    <div class="ios-group"><button class="ios-row" data-act="go" data-r="guide"><span class="ios-ic" style="background:#bf5af2">🧭</span><span class="ios-t"><b>Guide</b></span>${ICON.chev}</button></div>
     <div class="ios-group"><button class="ios-row danger" data-act="signout"><span class="ios-t"><b>Sign Out on This Device</b></span></button></div>
     <p class="meta">${APP_VERSION}</p>`);
 }
