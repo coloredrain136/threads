@@ -1201,7 +1201,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-51'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-52'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1413,6 +1413,7 @@ const linkPref = () => localStorage.getItem('threads.link') || 'auto';
 const linkMode = () => (linkPref() === 'auto' ? (isIOS ? 'web' : 'app') : linkPref());
 // The link to open for an item on this device, or null if it has none.
 function linkFor(c, mode = linkMode()) {
+  if (c && c.missing) return '#'; // threads-52: current chat with no link yet
   if (c.chat_uuid && (c.kind || 'chat') === 'chat') return mode === 'app' ? `claude://claude.ai/chat/${c.chat_uuid}` : `https://claude.ai/chat/${c.chat_uuid}`;
   if (!c.url) return null;
   if (c.kind === 'code') { const id = c.url.split('/code/')[1]; return mode === 'app' ? `claude://code/${id}` : c.url; }
@@ -1689,10 +1690,16 @@ const sessionN = (c) => { const m = String(c.name || '').match(/build\s*(\d+)\s*
 // The chat that answers prompts: chosen one, else the synced current chat, else highest "Build N", else Scope, else newest.
 function currentChat(s) {
   const list = allChatsIn(s).filter((c) => linkFor(c));
+  const ccName = String(syncOf(s).current_chat || '').trim(), cc = ccName.toLowerCase();
   const set = s.home_chat_id && list.find((c) => c.id === s.home_chat_id);
-  if (set) return set;
-  const cc = String(syncOf(s).current_chat || '').toLowerCase();
-  if (cc) { const x = list.find((c) => c.name.toLowerCase() === cc || shortName(c).toLowerCase() === cc || c.name.toLowerCase().endsWith(' - ' + cc)); if (x) return x; }
+  // threads-52: a chat picked by hand only wins if it isn't an older session than the synced current chat
+  if (set && !(cc && sessionN({ name: ccName }) > sessionN(set))) return set;
+  if (cc) {
+    const x = list.find((c) => c.name.toLowerCase() === cc || shortName(c).toLowerCase() === cc || c.name.toLowerCase().endsWith(' - ' + cc)); if (x) return x;
+    // threads-52: the current chat has no link in Threads yet (a chat can't see its own URL). Never fall back to an older
+    // chat (Ladder showed "Continue Build 2" while Build 3 was current): return a stand-in that asks for the link.
+    return { id: 'cur-' + s.id, sid: s.id, name: ccName, missing: true };
+  }
   const builds = list.filter((c) => sessionN(c) >= 0).sort((a, b) => sessionN(b) - sessionN(a) || String(b.claude_updated_at || '').localeCompare(String(a.claude_updated_at || '')));
   if (builds.length) return builds[0];
   return list.find((c) => /scope/i.test(c.name)) || [...list].sort((a, b) => String(b.claude_updated_at || b.created_at).localeCompare(String(a.claude_updated_at || a.created_at)))[0] || null;
@@ -1927,7 +1934,8 @@ async function workOn(id, kind) {
   try { await navigator.clipboard.writeText(workPrompt(s, kind)); } catch { return toast("Couldn't copy the prompt.", true); }
   const cur = currentChat(s);
   toast(`Prompt copied. Paste it in ${cur ? esc(shortName(cur)) : 'the new chat'}`);
-  if (cur) { const app = linkFor(cur, 'app'), web = linkFor(cur, 'web'); if (isIOS) openInApp(app, web); else if (linkMode() === 'app' && app) openAppDesktop(app, web); else window.open(web || app, '_blank', 'noopener'); }
+  if (cur && cur.missing) openBuilds(); // threads-52: no link yet, the chat is at the top of the Builds project
+  else if (cur) { const app = linkFor(cur, 'app'), web = linkFor(cur, 'web'); if (isIOS) openInApp(app, web); else if (linkMode() === 'app' && app) openAppDesktop(app, web); else window.open(web || app, '_blank', 'noopener'); }
   else openBuilds();
 }
 function ymDone(id, el) {
@@ -2433,7 +2441,8 @@ async function ncWrap(id) {
   try { await navigator.clipboard.writeText(WRAP_PHRASE); dismissed.add(WRAP_PHRASE); } catch { toast(`Couldn't copy. Type ${WRAP_PHRASE} in the chat.`, true); }
   markWrapped(s); closeSheet(); renderContent();
   toast(cur ? `Copied "${WRAP_PHRASE}". Paste it in ${cur.name}. Threads updates itself` : `Copied "${WRAP_PHRASE}". Paste it in the project's current chat.`);
-  if (cur) { markOpened(cur.id); openChatNow(cur); }
+  if (cur && cur.missing) openBuilds(); // threads-52
+  else if (cur) { markOpened(cur.id); openChatNow(cur); }
 }
 async function ncStart(id) {
   const s = secById(id);
@@ -4318,6 +4327,43 @@ function saveNew() {
   push([{ op: 'upsert', table: 'chats', row: c }, ...(moved.length ? [{ op: 'patch', table: 'chats', rows: moved }] : [])]);
 }
 
+// threads-52: the project's current chat (from the last Threads update) has no link in Threads yet
+function openMissingChat(sid) {
+  const s = secById(sid); if (!s) return;
+  const name = syncOf(s).current_chat || '';
+  openSheet(`<h2>${esc(name)}</h2>
+    <p class="muted" style="margin:0 0 12px;line-height:1.45">This is ${esc(s.name)}'s current chat, but Threads doesn't have its link yet (a chat can't see its own address). Open it from the Builds project in Claude, where it sits near the top. Then copy its link (claude.ai/chat/…) and paste it here once, and this button opens it from now on.</p>
+    <button class="btn" data-act="mc-builds">${ICON.go}Open the Builds Project</button>
+    <button class="btn paste" data-act="mc-paste" data-id="${s.id}">${ICON.clip}Paste Its Link</button>
+    <div class="or">or paste it into the box</div>
+    <input class="inp" id="mc-text" data-id="${s.id}" placeholder="claude.ai/chat/…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+    <p class="err" id="mc-err"></p>`);
+  const inp = $('#mc-text'); if (inp) inp.addEventListener('input', () => { if (inp.value.trim()) linkMissingChat(sid, inp.value); });
+}
+function linkMissingChat(sid, text) {
+  const s = secById(sid), name = s && (syncOf(s).current_chat || '').trim();
+  if (!s || !name) return;
+  const r = parseLink(text), err = $('#mc-err');
+  if (r.error || r.kind !== 'chat') { if (err) err.textContent = r.error || "That's not a chat link. Copy the chat's own link (claude.ai/chat/…)."; return; }
+  const ex = S.chats.find((c) => c.chat_uuid === r.chat_uuid);
+  if (ex) { // already saved somewhere: move it here and give it the current chat's name
+    ex.section_id = s.id; ex.name = name.slice(0, 80); ex.archived_at = null;
+    closeSheet(); renderContent(); toast(`Linked ${name}`);
+    return push([{ op: 'patch', table: 'chats', rows: [{ id: ex.id, section_id: s.id, name: ex.name, archived_at: null }] }]);
+  }
+  const blank = S.chats.find((c) => c.section_id === s.id && !linkFor(c) && c.name.toLowerCase() === name.toLowerCase());
+  if (blank) {
+    blank.chat_uuid = r.chat_uuid; blank.kind = 'chat';
+    closeSheet(); renderContent(); toast(`Linked ${name}`);
+    return push([{ op: 'patch', table: 'chats', rows: [{ id: blank.id, chat_uuid: r.chat_uuid, kind: 'chat' }] }]);
+  }
+  const c = { id: uid(), section_id: s.id, name: name.slice(0, 80), chat_uuid: r.chat_uuid, kind: 'chat', url: null, notes: '', todos: [], position: 0, pinned: false, pin_position: null, archived_at: null, last_opened_at: null, created_at: nowISO() };
+  S.chats.push(c);
+  const moved = renumber([c, ...chatsIn(s.id).filter((x) => x.id !== c.id)], 'position').filter((x) => x.id !== c.id);
+  closeSheet(); renderContent(); toast(`Linked ${name}`);
+  push([{ op: 'upsert', table: 'chats', row: c }, ...(moved.length ? [{ op: 'patch', table: 'chats', rows: moved }] : [])]);
+}
+
 // Change an item's link
 function openLinkSheet(id) {
   const c = chatById(id);
@@ -4841,6 +4887,7 @@ const siblingsOn = (el, sel) => el.parentElement.querySelectorAll(sel).forEach((
 const A = {
   open: (el, ev) => {
     if (S.dragging) { ev.preventDefault(); return; }
+    if (String(el.dataset.id || '').startsWith('cur-')) { ev.preventDefault(); return openMissingChat(el.dataset.id.slice(4)); } // threads-52
     markOpened(el.dataset.id); if (el.dataset.await) awaitPaste('update');
     // iPhone home-screen apps load https links inside themselves, so try the Claude app first.
     const c = chatById(el.dataset.id);
@@ -4861,6 +4908,8 @@ const A = {
   },
   'add-nolink': () => showAddForm({ none: true }),
   'add-save': () => saveNew(),
+  'mc-builds': () => { closeSheet(); openBuilds(); },
+  'mc-paste': async (el) => { try { linkMissingChat(el.dataset.id, await navigator.clipboard.readText()); } catch { const e = $('#mc-err'); if (e) e.textContent = "Couldn't read the clipboard. Paste into the box instead."; $('#mc-text')?.focus(); } },
   chip: (el) => siblingsOn(el, '.chip'),
   pick: (el) => siblingsOn(el, '.pick'),
   'g-pick': (el) => { siblingsOn(el, el.classList.contains('sw') ? '.sw' : '.emo'); if (el.classList.contains('emo')) $('#g-icon-custom').value = ''; },
