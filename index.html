@@ -99,7 +99,9 @@ body.v-detail .tabbar{display:none}
 :root{--duo-rail:68px;--duo-top:246px;--sar:env(safe-area-inset-right,0px)}
 /* threads-21: iOS reserves a right-edge strip on the Duo (--sar, ~85pt) for the clock + signal. The rail sits centered in that strip
    under the clock (like the dock) and the content runs up to the strip instead of adding its own margin on top. */
-html[data-duo] .tabbar,html[data-duo] body.v-detail .tabbar{display:flex;flex-direction:column;justify-content:flex-start;left:auto;bottom:calc(env(safe-area-inset-bottom) + 10px);
+/* threads-56: the pill sits at the bottom of the strip. A Live Activity or Claude's voice bubble can stretch the island past 246pt;
+   bottom-anchored, the pill stays clear of it and still never moves between pages. --duo-top is now only a ceiling. */
+html[data-duo] .tabbar,html[data-duo] body.v-detail .tabbar{display:flex;flex-direction:column;justify-content:flex-end;left:auto;bottom:calc(env(safe-area-inset-bottom) + 10px);
   top:var(--duo-top);right:max(6px,calc((var(--sar) - var(--duo-rail)) / 2));width:var(--duo-rail);padding:0;background:none;border:0;
   -webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
 .duo-pill{display:grid;gap:2px;padding:8px 0;border-radius:31px;background:var(--bar);border:1px solid var(--line);pointer-events:auto;
@@ -156,7 +158,8 @@ body.v-detail .main{padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
 .srow.on svg{color:var(--dawn)}
 .srow .ncount{font-style:normal;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:color-mix(in srgb,var(--danger) 85%,transparent);color:#fff;font:700 11px/18px system-ui;text-align:center}
 .gicon,.hw-ic{position:relative;overflow:hidden}
-.gicon .aimg,.hw-ic .aimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;background:var(--card,#111)}
+.gicon .aimg,.hw-ic .aimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;background:var(--card,#111);opacity:0;transition:opacity .2s}
+.has-img > .aimg{opacity:1} /* threads-56: invisible while it tries, so the emoji shows instead of iOS's broken-image ? */
 .gicon.has-img,.hw-ic.has-img{background:none!important;box-shadow:none}
 .ic-l{font-weight:700;font-size:.85em;opacity:.8}
 .sproj .gicon{width:22px;height:22px;min-width:22px;border-radius:6px;font-size:13px}
@@ -1216,7 +1219,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-55'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-56'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1491,7 +1494,10 @@ const allChatsIn = (s) => { const ids = new Set([s.id, ...descendants(s.id)]); r
 // apple-touch-icon.png; doc.icon_url wins. The emoji (or first letter) shows underneath until one loads.
 const icBad = new Set();
 let icGood = {}; try { icGood = JSON.parse(localStorage.getItem('threads.icons') || '{}') || {}; } catch (e) {}
-window.icOk = (img) => { img.parentNode.classList.add('has-img'); try { const o = new URL(img.src).origin; if (icGood[o] !== img.src) { icGood[o] = img.src; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} };
+// threads-56: apps with no icon at any path are remembered for 3 days, so they don't retry (and flicker) on every load
+let icNone = {}; try { icNone = JSON.parse(localStorage.getItem('threads.icNone') || '{}') || {}; } catch (e) {}
+const icNoneFresh = (o) => icNone[o] && Date.now() - icNone[o] < 3 * 864e5;
+window.icOk = (img) => { img.parentNode.classList.add('has-img'); try { const o = new URL(img.src).origin; if (icNone[o]) { delete icNone[o]; localStorage.setItem('threads.icNone', JSON.stringify(icNone)); } if (icGood[o] !== img.src) { icGood[o] = img.src; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} };
 const isProjLike = (s) => s && !s.is_inbox && !sysOf(s) && (!s.parent_id || !!parentProj(s) || projects().includes(s));
 const iconSrcs = (s) => {
   if (!isProjLike(s)) return [];
@@ -1500,10 +1506,11 @@ const iconSrcs = (s) => {
   let o = null;
   try { const l = appLink(d); if (l) { const u = new URL(l.url); if (/(^|\.)zerogee\.dev$|\.vercel\.app$/.test(u.hostname)) o = u.origin; } } catch (e) {}
   if (!o && slugOf(s)) o = `https://${slugOf(s)}.zerogee.dev`;
+  if (o && !s.doc?.icon_url && !icGood[o] && icNoneFresh(o)) o = null;
   if (o) { const hit = icGood[o]; if (hit) out.push(hit); out.push(...['icon-180.png', 'apple-touch-icon.png', 'icon-192.png', 'icons/icon-192.png', 'icons/icon-180.png', 'icons/apple-touch-icon.png'].map((f) => `${o}/${f}`).filter((u) => u !== hit)); }
   return out.filter((u) => !icBad.has(u));
 };
-window.icNext = (img) => { icBad.add(img.src); try { const o = new URL(img.src).origin; if (icGood[o] === img.src) { delete icGood[o]; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} const l = (img.dataset.s || '').split('|').filter((u) => u && !icBad.has(u)); if (l.length) { img.dataset.s = l.slice(1).join('|'); img.src = l[0]; } else img.remove(); };
+window.icNext = (img) => { icBad.add(img.src); try { const o = new URL(img.src).origin; if (icGood[o] === img.src) { delete icGood[o]; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} const l = (img.dataset.s || '').split('|').filter((u) => u && !icBad.has(u)); if (l.length) { img.dataset.s = l.slice(1).join('|'); img.src = l[0]; } else { try { const o = new URL(img.src).origin; if (!icGood[o]) { icNone[o] = Date.now(); localStorage.setItem('threads.icNone', JSON.stringify(icNone)); } } catch (e) {} img.remove(); } };
 const appImg = (s) => { const l = iconSrcs(s); return l.length ? `<img class="aimg" src="${esc(l[0])}" data-s="${esc(l.slice(1).join('|'))}" onerror="icNext(this)" onload="icOk(this)" alt="" loading="lazy" decoding="async">` : ''; };
 const icFallback = (s) => s.icon ? esc(s.icon) : (isProjLike(s) ? `<span class="ic-l">${esc(String(s.name || '?').trim().charAt(0).toUpperCase())}</span>` : ICON.folder);
 const gIcon = (s) => `<span class="gicon">${icFallback(s)}${appImg(s)}</span>`;
@@ -2537,7 +2544,7 @@ function renderTop() {
   else if (S.route === 'archive') top.innerHTML = back('Archived Chats');
   else if (S.route === 'group' && secById(S.gid)) top.innerHTML = `${back(esc(secById(S.gid).name))}${duoOn() ? '' : `<button class="add-btn" data-act="add" aria-label="Add">${ICON.plus}<span>Add</span></button>`}`;
   else if (S.route === 'guide') top.innerHTML = back('Guide');
-  else if (duoOn()) top.innerHTML = `<h1>${{ home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox', phone: 'Phone' }[S.route] || 'Threads'}</h1>${S.route === 'home' ? `<button class="icon-btn" data-act="add" aria-label="New" title="New">${ICON.plus}</button><button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">${ICON.gear}</button>` : ''}`; // threads-54: beside the title, not on their own row
+  else if (duoOn()) top.innerHTML = `<h1>${{ home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox', phone: 'Phone' }[S.route] || 'Threads'}</h1>${S.route === 'home' ? `<button class="icon-btn" data-act="add" aria-label="New" title="New">${ICON.plus}</button>` : ''}`; // threads-54: beside the title; threads-56: Settings moved to the rail
   else {
     const t = { home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox', phone: 'Phone' }[S.route] || 'Threads';
     top.innerHTML = `<h1>${t}</h1>${S.route === 'home' ? `<button class="icon-btn" data-act="sync" aria-label="Sync">${ICON.sync}</button><button class="icon-btn" data-act="settings" aria-label="Settings">${ICON.gear}</button>` : ''}
@@ -2651,7 +2658,7 @@ function renderTabbar() {
   if (!duoOn()) { el.innerHTML = tabs; return; }
   // threads-22: the same buttons on every screen, pinned under the clock, so the pill never changes size or moves
   // (New Project lives at the bottom of the Projects page).
-  const acts = [['sync', ICON.sync, 'Sync']];
+  const acts = [['sync', ICON.sync, 'Sync'], ['settings', ICON.gear, 'Settings']]; // threads-56: Settings lives in the rail
   // threads-31: keep the same pill on screen and just move the highlight, so the bubble glides instead of redrawing
   const old = el.querySelector('.duo-pill');
   if (old && old.dataset.nn === String(nn)) {
