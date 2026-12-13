@@ -578,6 +578,8 @@ const CSS = `
 .px-rt code{font:600 12px ui-monospace,Menlo,monospace;color:var(--c)}
 .px-exp{max-height:0;overflow:hidden;transition:max-height .5s var(--ease)}
 .px-ein{display:flex;flex-direction:column;gap:10px;padding:4px 0 16px}
+.px-ein .px-seg{margin:0}.px-ew{margin-top:4px}
+.px-wrow{scroll-margin-top:12px}
 .px-ew{align-self:center;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:100%}
 .px-on{margin:0;font:12.5px system-ui;color:var(--ink-2,#aab)}
 .px-cbtn{height:48px;border-radius:24px;border:0;background:var(--c);color:#0b0b10;font:700 15px system-ui;cursor:pointer}
@@ -807,13 +809,18 @@ function expandRow(r, animate) {
   r.classList.add('open');
   const places = placesOf(s, m), wheres = WHERES.filter(([v]) => v !== 'lock' || SCRIPTS[s].lock);
   if (!wheres.some(([v]) => v === st.wwhere)) st.wwhere = 'closed';
-  const exp = el(`<div class="px-exp"><div class="px-ein"><div class="px-ew"></div>
-    <p class="px-on">${places.length ? 'On your screens: ' + places.map(esc).join(' · ') : 'Not on a home screen yet'}</p>
+  // threads-55: every control sits above the preview, so a bigger size grows downward and nothing you tap moves
+  const exp = el(`<div class="px-exp"><div class="px-ein">
+    <button class="px-cbtn" data-ph="copy" data-v=""><span class="px-cp"></span></button>
     <div class="px-szwrap"></div>
     ${segHtml('wwhere', wheres, st.wwhere)}
-    <button class="px-cbtn" data-ph="copy" data-v=""><span class="px-cp"></span></button></div></div>`);
+    <div class="px-ew"></div>
+    <p class="px-on">${places.length ? 'On your screens: ' + places.map(esc).join(' · ') : 'Not on a home screen yet'}</p></div></div>`);
   r.appendChild(exp);
-  fillExp(exp, s, m).then(() => { exp.style.maxHeight = (exp.firstChild.scrollHeight + 20) + 'px'; });
+  fillExp(exp, s, m).then(() => {
+    exp.style.maxHeight = (exp.firstChild.scrollHeight + 20) + 'px';
+    if (animate !== false) setTimeout(() => { const t = r.getBoundingClientRect().top; if (t < 0 || t > innerHeight * 0.45) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); // bring the opened widget up so its controls are on screen
+  });
   if (animate === false) exp.style.transition = 'none';
 }
 
