@@ -757,7 +757,8 @@ async function widgetsHome(body, token) {
     for (const [s, m] of [it[1] || it[0], it[0]]) { if (token !== renderToken) return; peek.appendChild(await thumb(s, m, 84)); }
   }
 }
-const SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
+const SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['extraLarge', 'XL']]; // threads-54: XL back, picked on each widget
+const sizesFor = (w) => SIZES.filter(([k]) => WHERE[w] && WHERE[w].box[k]);
 const WHERES = [['closed', 'Outside'], ['open', 'Inside'], ['today', 'Today View'], ['lock', 'Lock']];
 const segHtml = (k, opts, cur) => { const i = Math.max(0, opts.findIndex((o) => o[0] === cur)); return `<div class="px-seg" style="--n:${opts.length}"><span class="px-pill" style="left:calc(3px + ${i} * (100% - 6px) / ${opts.length})"></span>${opts.map(([v, l]) => `<button data-ph="${k}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`; };
 function moveSeg(seg, v) {
@@ -769,9 +770,8 @@ async function sectionView(body, token) {
   const S = allSections(); st.sec = Math.min(S.length - 1, Math.max(0, +st.sec || 0));
   const x = S[st.sec];
   body.style.setProperty('--c', x.color);
-  body.innerHTML = `<div class="px-dhead">${BACK('Back to sections')}<div class="px-dt"><b>${esc(x.name)}</b><small>${x.items.length} widgets · swipe for the next section</small></div>
+  body.innerHTML = `<div class="px-dhead">${BACK('Back to sections')}<div class="px-dt"><b>${esc(x.name)}</b><small>${x.items.length} widgets · tap one · swipe for the next section</small></div>
       <div class="px-dots">${S.map((y, i) => `<i style="${i === st.sec ? `width:18px;background:${y.color}` : ''}"></i>`).join('')}</div></div>
-    ${segHtml('wsize', SIZES, st.wsize)}
     <div class="px-rows"></div>`;
   const rows = body.querySelector('.px-rows');
   x.items.forEach(([s, m], j) => rows.appendChild(el(`<div class="px-wrow" data-s="${s}" data-m="${m}" style="animation-delay:${j * 35}ms">
@@ -786,10 +786,15 @@ async function fillExp(exp, s, m) {
   if (w === 'lock') { box.classList.add('px-lockbg'); for (const fam of ['accessoryRectangular', 'accessoryCircular', 'accessoryInline']) box.appendChild(await widgetEl(s, m, fam, 'lock', WHERE.lock.box[fam])); }
   else {
     box.classList.remove('px-lockbg');
+    const opts = sizesFor(w); if (!opts.some(([k]) => k === st.wsize)) st.wsize = opts.some(([k]) => k === 'large') && st.wsize === 'extraLarge' ? 'large' : 'medium';
     const size = st.wsize, b = WHERE[w].box[size], maxW = Math.max(200, exp.clientWidth || 300);
     const node = await widgetEl(s, m, size, w, b); box.appendChild(b[0] > maxW ? scaled(node, b[0], b[1], maxW) : node);
   }
   afterPaint(box);
+  const sz = exp.querySelector('.px-szwrap');
+  const key = w === 'lock' ? 'lock' : sizesFor(w).map(([k]) => k).join();
+  if (sz.dataset.k !== key) { sz.dataset.k = key; sz.innerHTML = w === 'lock' ? '<p class="px-on">Lock: rectangle, circle and inline</p>' : segHtml('wsize', sizesFor(w), st.wsize); }
+  else if (w !== 'lock') moveSeg(sz.querySelector('.px-seg'), st.wsize);
   const p = paramFor(m, w);
   exp.querySelector('[data-ph="copy"]').dataset.v = p;
   exp.querySelector('.px-cp').textContent = 'Copy Parameter: ' + p;
@@ -804,6 +809,7 @@ function expandRow(r, animate) {
   if (!wheres.some(([v]) => v === st.wwhere)) st.wwhere = 'closed';
   const exp = el(`<div class="px-exp"><div class="px-ein"><div class="px-ew"></div>
     <p class="px-on">${places.length ? 'On your screens: ' + places.map(esc).join(' · ') : 'Not on a home screen yet'}</p>
+    <div class="px-szwrap"></div>
     ${segHtml('wwhere', wheres, st.wwhere)}
     <button class="px-cbtn" data-ph="copy" data-v=""><span class="px-cp"></span></button></div></div>`);
   r.appendChild(exp);

@@ -69,6 +69,21 @@ code{font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace}
 .mtop + .sfield,.msearch{margin-bottom:14px}
 .msearch .sfield{height:40px}
 
+/* threads-54: phone Search screen */
+.srch{position:fixed;left:0;top:0;bottom:0;right:0;z-index:40;background:var(--night,#0f1012);padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 90px);overflow-y:auto;overscroll-behavior:contain;opacity:0;transform:translateY(24px);transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.2,1)}
+.srch.up{opacity:1;transform:none}
+html[data-duo] .srch{right:calc(max(var(--sar),var(--duo-rail) + 14px) + 10px);padding-top:calc(env(safe-area-inset-top) + 26px);padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
+.srch-top{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:var(--night,#0f1012);padding:0 0 10px;z-index:1}
+.srch-top .sfield{flex:1;height:46px;margin:0}.srch-top input{font-size:17px}
+.srch-res h3{font-size:12.5px;font-weight:650;color:var(--ink-3);letter-spacing:.04em;text-transform:uppercase;margin:16px 2px 10px}
+.srch-res h3 small{font-weight:500;margin-left:4px}
+.srch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:14px 8px}
+.srch-tile{border:0;background:none;color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0;cursor:pointer;animation:srch-in .35s cubic-bezier(.2,1.2,.4,1) both;min-width:0}
+.srch-tile .gicon{width:56px;height:56px;border-radius:15px;font-size:28px}
+.srch-tile span:last-child{font-size:12px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srch-tile:active{transform:scale(.94)}
+@keyframes srch-in{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}
+.srch-none{color:var(--ink-3);text-align:center;margin-top:40px}
 /* phone tab bar */
 .tabbar{position:fixed;left:0;right:0;bottom:calc(-1 * var(--gap));z-index:35;display:grid;grid-template-columns:repeat(4,1fr);
   padding:6px 10px calc(env(safe-area-inset-bottom) + var(--gap) + 6px);background:var(--bar);border-top:1px solid var(--line);
@@ -1201,7 +1216,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-53'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-54'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -2522,14 +2537,14 @@ function renderTop() {
   else if (S.route === 'archive') top.innerHTML = back('Archived Chats');
   else if (S.route === 'group' && secById(S.gid)) top.innerHTML = `${back(esc(secById(S.gid).name))}${duoOn() ? '' : `<button class="add-btn" data-act="add" aria-label="Add">${ICON.plus}<span>Add</span></button>`}`;
   else if (S.route === 'guide') top.innerHTML = back('Guide');
-  else if (duoOn()) top.innerHTML = `<h1>${{ home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox', phone: 'Phone' }[S.route] || 'Threads'}</h1>`;
+  else if (duoOn()) top.innerHTML = `<h1>${{ home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox', phone: 'Phone' }[S.route] || 'Threads'}</h1>${S.route === 'home' ? `<button class="icon-btn" data-act="add" aria-label="New" title="New">${ICON.plus}</button><button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">${ICON.gear}</button>` : ''}`; // threads-54: beside the title, not on their own row
   else {
     const t = { home: 'Threads', projects: 'Projects', shipped: 'Shipped', triage: 'Inbox', phone: 'Phone' }[S.route] || 'Threads';
     top.innerHTML = `<h1>${t}</h1>${S.route === 'home' ? `<button class="icon-btn" data-act="sync" aria-label="Sync">${ICON.sync}</button><button class="icon-btn" data-act="settings" aria-label="Settings">${ICON.gear}</button>` : ''}
       ${S.route === 'projects' ? `<button class="icon-btn" data-act="sec-new" aria-label="New project">${ICON.folder}</button>` : ''}<button class="add-btn" data-act="add" aria-label="Add">${ICON.plus}<span>Add</span></button>`;
   }
   renderTabbar();
-  const ms = $('#msearch'), showS = S.view !== 'detail' && (['home', 'projects'].includes(S.route) || S.filter);
+  const ms = $('#msearch'), showS = S.view !== 'detail' && !duoOn() && (['home', 'projects'].includes(S.route) || S.filter); // threads-54: the Duo searches from its Search button
   if (!showS) ms.innerHTML = '';
   else if (!$('#filter-m')) ms.innerHTML = `<label class="sfield">${ICON.search}<input class="filter-inp" id="filter-m" type="search" placeholder="Search projects and chats" autocomplete="off" enterkeyhint="search" value="${esc(S.filter)}"><button class="clear" data-act="filter-clear" aria-label="Clear"${S.filter ? '' : ' hidden'}>×</button></label>`;
 }
@@ -2629,7 +2644,7 @@ function renderTabbar() {
   const nn = namingCount();
   // threads-38: Home (the deck), Search, Ideas (the Inbox), then Sync on the Duo / Projects on other phones
   const tabs = `<button class="tb${r === 'home' && !S.filter ? ' on' : ''}" data-act="go" data-r="home">${ICON.home}<span>Home</span></button>
-    <button class="tb${S.filter ? ' on' : ''}" data-act="search-open" aria-label="Search">${ICON.search}<span>Search</span></button>
+    <button class="tb${S.filter || document.getElementById('srch') ? ' on' : ''}" data-act="search-open" aria-label="Search">${ICON.search}<span>Search</span></button>
     <button class="tb${r === 'triage' ? ' on' : ''}" data-act="go" data-r="triage">${ICON.tag}<span>Ideas</span>${nn ? `<i>${nn}</i>` : ''}</button>
     <button class="tb${r === 'phone' ? ' on' : ''}" data-act="go" data-r="phone">${ICON.phone}<span>Phone</span></button>
     ${duoOn() ? '' : `<button class="tb${r === 'projects' ? ' on' : ''}" data-act="go" data-r="projects">${ICON.stack}<span>Projects</span></button>`}`;
@@ -3080,7 +3095,7 @@ function openCopyPick() {
 function deckHTML(pre = '') {
   const list = deckList(), ix = Math.min(S.deckIdx || 0, Math.max(0, list.length - 1));
   if (!wide()) return `<div class="page deckpage narrow">${pre}
-    ${duoOn() ? `<div class="dk-bar"><span class="sp"></span><button class="icon-btn" data-act="add" aria-label="New" title="New">${ICON.plus}</button><button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">${ICON.gear}</button></div>` : ''}
+
     ${whoseMoveHTML(true)}</div>`;
   return `<div class="page deckpage full">${pre}
     ${list.length ? `<div class="dk-bar"><h2>Building · swipe for the next one</h2><span class="sp"></span><span class="muted" id="dk-pos">${ix + 1} of ${list.length}</span>
@@ -3117,10 +3132,43 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-proj]'); if (a) localStorage.setItem('threads.lastProj', a.dataset.proj);
 }, true);
 function searchOpen() {
-  if (S.route !== 'home' || S.view !== 'main') go('home');
-  if (wide()) { const i = $('#side .filter-inp, .filter-inp'); i?.focus(); return; }
-  renderTop();
-  setTimeout(() => { const i = $('#filter-m'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } }, 30);
+  if (wide()) { if (S.route !== 'home' || S.view !== 'main') go('home'); const i = $('#side .filter-inp, .filter-inp'); i?.focus(); return; }
+  openSearch();
+}
+// threads-54: phones get their own Search screen (type, or browse every project by icon) instead of jumping to the bar at the top
+function openSearch() {
+  closeSearch(true);
+  const box = document.createElement('div'); box.id = 'srch'; box.className = 'srch';
+  box.innerHTML = `<div class="srch-top"><label class="sfield">${ICON.search}<input id="srch-q" type="search" placeholder="Projects and chats" autocomplete="off" enterkeyhint="search" aria-label="Search projects and chats"></label><button class="lnkbtn" data-act="srch-close">Cancel</button></div><div class="srch-res" id="srch-res"></div>`;
+  document.body.appendChild(box);
+  const q = box.querySelector('#srch-q');
+  q.addEventListener('input', () => srchFill(q.value));
+  srchFill('');
+  requestAnimationFrame(() => box.classList.add('up'));
+  q.focus(); setTimeout(() => q.focus(), 60); // iOS only raises the keyboard for a focus inside the tap
+  renderTabbar();
+}
+function closeSearch(now) {
+  const b = $('#srch'); if (!b) return;
+  if (now) { b.remove(); return; }
+  b.classList.remove('up'); document.activeElement?.blur?.(); setTimeout(() => b.remove(), 300); setTimeout(renderTabbar, 10);
+}
+function srchFill(raw) {
+  const out = $('#srch-res'); if (!out) return;
+  const q = raw.trim().toLowerCase();
+  const order = ['building', 'shipped', 'hold', 'backlog'];
+  const live = projects().filter((s) => order.includes(tierOf(s)));
+  const tile = (s, i) => `<button class="srch-tile" data-act="srch-proj" data-id="${s.id}" style="animation-delay:${Math.min(i, 24) * 18}ms">${gIcon(s)}<span>${esc(s.name)}</span></button>`;
+  if (!q) {
+    out.innerHTML = order.map((t) => { const l = live.filter((s) => tierOf(s) === t); return l.length ? `<h3>${TIER_NAME[t]}</h3><div class="srch-grid">${l.map(tile).join('')}</div>` : ''; }).join('');
+    return;
+  }
+  const ps = projects().filter((s) => s.name.toLowerCase().includes(q) || slugOf(s).includes(q) || (normDoc(s).aliases || []).some((a) => String(a).toLowerCase().includes(q)));
+  const cs = active().filter((c) => String(c.name || '').toLowerCase().includes(q) || String(c.notes || '').toLowerCase().includes(q))
+    .sort((a, b) => String(b.claude_updated_at || b.last_opened_at || b.created_at).localeCompare(String(a.claude_updated_at || a.last_opened_at || a.created_at))).slice(0, 40);
+  out.innerHTML = (ps.length ? `<h3>Projects</h3><div class="srch-grid">${ps.map(tile).join('')}</div>` : '')
+    + (cs.length ? `<h3>Chats <small>${cs.length}</small></h3><div class="flat glass">${cs.map((c) => chatRow(c, true)).join('')}</div>` : '')
+    + (!ps.length && !cs.length ? `<p class="srch-none">Nothing called "${esc(raw.trim())}".</p>` : '');
 }
 function dashHTML() {
   const list = projectsIn('building'), ym = yourMove(), tree = ymTree(ym.mine), nRows = tree.filter((r) => !r.head).length, shown = S.allMove ? tree : ymCut(tree, 6), p = pins();
@@ -3581,6 +3629,7 @@ function openGroupPage(id) {
   renderTop(); renderContent(); toTop();
 }
 function go(r) {
+  if ($('#srch')) closeSearch(true); // threads-54
   if (r !== S.route || ['project', 'group'].includes(S.route)) pushHist();
   closeSheet();
   flushSaves();
@@ -5005,7 +5054,9 @@ const A = {
   'shelf': (el) => shelfPick(el.dataset.v),
   'doc-sum': (el) => openDocSummary(el.dataset.id, el.dataset.k),
   'deck-sheet': (el) => openDeckSheet(el.dataset.id),
-  'search-open': () => searchOpen(),
+  'search-open': () => ($('#srch') ? closeSearch() : searchOpen()),
+  'srch-close': () => closeSearch(),
+  'srch-proj': (el) => { closeSearch(); openProject(el.dataset.id); },
   'nudge-move': (el) => openTierMenu(el.dataset.id, el.dataset.v),
   'tl-add': (el) => openTlAdd(el.dataset.id),
   'tl-save': (el) => tlSave(el.dataset.id),
