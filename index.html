@@ -69,6 +69,28 @@ code{font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace}
 .mtop + .sfield,.msearch{margin-bottom:14px}
 .msearch .sfield{height:40px}
 
+/* threads-57: open-Duo / computer sidebar (mockup B) */
+.sb-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 2px 14px}
+.sb-tile{position:relative;height:78px;border-radius:16px;border:1px solid var(--line);background:var(--field);color:var(--ink);text-align:left;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:transform .15s,background .2s,border-color .2s}
+.sb-tile:active{transform:scale(.97)}
+.sb-tile.on{border-color:color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.sb-ic{color:var(--c);display:flex}.sb-ic svg{width:22px;height:22px}
+.sb-tile .lbl b{display:block;font-size:14px;font-weight:700}.sb-tile .lbl small{display:block;font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-tile .ncount{position:absolute;top:8px;right:8px}
+.sb-h{display:flex;align-items:center;padding:0 10px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.sb-h span{flex:1}.sb-h small{color:#f2c46d;font-size:11px}
+.side > .sb-list{flex:1 1 0}.sb-list{display:grid;align-content:start;gap:1px;min-height:0;overflow-y:auto;scrollbar-width:none}
+.sb-list::-webkit-scrollbar{display:none}
+.sb-you{font-style:normal;font-size:10px;font-weight:800;color:#141414;background:#f2c46d;border-radius:6px;padding:2px 6px;margin-left:auto;flex:none}
+.sb-foot{margin-top:auto;padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--line)}
+.sb-btn{height:42px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px;cursor:pointer}
+.sb-btn svg{width:18px;height:18px}
+body.rail .sb-tiles{grid-template-columns:1fr;gap:6px}body.rail .sb-tile{height:44px;padding:0;align-items:center;justify-content:center}
+body.rail .sb-h,body.rail .sb-you{display:none!important}body.rail .sb-foot{grid-template-columns:1fr}
+.shelf-rows{display:grid}.shelf-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px;border:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.shelf-row b{flex:1;font-weight:600}.shelf-row small{color:var(--ink-3)}
+html[data-duo-wide] .srch{right:var(--sar)}
+@media (min-width:900px){.srch-top,.srch-res{max-width:760px;margin-left:auto;margin-right:auto}}
 /* threads-54: phone Search screen */
 .srch{position:fixed;left:0;top:0;bottom:0;right:0;z-index:40;background:var(--night,#0f1012);padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 90px);overflow-y:auto;overscroll-behavior:contain;opacity:0;transform:translateY(24px);transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.2,1)}
 .srch.up{opacity:1;transform:none}
@@ -1219,7 +1241,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-56'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-57'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -2575,17 +2597,41 @@ function renderSide() {
     ${['general', 'shortcuts', 'sync'].map(sysRow).join('')}
     ${p.length ? `<div class="sh sub${folds.has('pins') ? ' closed' : ''}" data-act="fold" data-v="pins" role="button">${ICON.chev}<span>Pinned</span></div>${foldBox('pins', `<div id="spins">${p.map(pinRow).join('')}</div>`)}` : ''}
     ${tierFold('shipped', 'Shipped Projects')}${tierFold('hold', 'On Hold')}${tierFold('backlog', 'Backlog')}${tierFold('archived', 'Archived')}`;
-  el.innerHTML = `<div class="side-top"><button class="brand" data-act="go" data-r="home" title="Home"><i>🧵</i><span class="lbl">Threads</span></button><button class="icon-btn side-tog" data-act="side-cycle" title="Shrink the sidebar (icons only, then full screen)" aria-label="Shrink the sidebar">${ICON.sidebar}</button><button class="icon-btn" data-act="add" title="Add a chat (N)" aria-label="Add a chat">${ICON.plus}</button></div>
-    <label class="sfield">${ICON.search}<input class="filter-inp" id="filter" type="search" placeholder="Search" autocomplete="off" value="${esc(S.filter)}">${S.filter ? '<button class="clear" data-act="filter-clear" aria-label="Clear">×</button>' : '<kbd>⌘K</kbd>'}</label>
-    <button class="srow rail-only" data-act="rail-search" title="Search (⌘K)">${ICON.search}</button>
-    <button class="syncbtn" data-act="sync" title="Copy &quot;sync threads&quot; and open a new Builds chat">${ICON.sync}<span class="lbl">Sync</span><small>${syncLabel()}</small></button>
-    ${whoseMoveHTML()}
-    <div class="sgap"></div>
-    <button class="srow${on('triage')}${ideas && S.route === 'group' && S.gid === ideas.id && !S.filter ? ' on' : ''}" data-act="go" data-r="triage" title="Inbox: ideas and chats to file">${ICON.tag}<span class="lbl">Inbox</span>${nn ? `<i class="ncount">${nn}</i>` : sysCount('ideas') ? `<small>${sysCount('ideas')}</small>` : ''}</button>
-    <button class="srow${on('phone')}" data-act="go" data-r="phone" title="Phone: your widgets by section and every home screen">${ICON.phone}<span class="lbl">Phone</span></button>
-    <div class="sh${folds.has('more') ? ' closed' : ''}" data-act="fold" data-v="more" role="button">${ICON.chev}<span>More</span></div>
-    ${foldBox('more', more)}
-    <div class="side-foot"><button class="srow" data-act="settings" title="Settings">${ICON.gear}<span class="lbl">Settings</span></button></div>`;
+  // threads-57 (mockup B): 4 big tiles (Home, Ideas, Phone, Shelf), one Building list with a YOU tag, Sync + Settings at the bottom.
+  // The old More fold (Guide, folders, Pinned, other tiers, Archived Chats) lives on the Shelf page now.
+  const list = deckList(), mineN = list.filter(isMine).length, inboxN = nn || sysCount('ideas');
+  const tileB = (r, ic, label, sub, c, isOn) => `<button class="sb-tile${isOn ? ' on' : ''}" data-act="go" data-r="${r}" style="--c:${c}" title="${label}"><span class="sb-ic">${ic}</span><span class="lbl"><b>${label}</b><small>${sub}</small></span>${r === 'triage' && nn ? `<i class="ncount">${nn}</i>` : ''}</button>`;
+  const shelfOn = S.route === 'shelf' || S.route === 'archive' || S.route === 'shipped' || (S.route === 'group' && !S.filter && !(ideas && S.gid === ideas.id));
+  el.innerHTML = `<div class="side-top"><button class="brand" data-act="go" data-r="home" title="Home"><i>🧵</i><span class="lbl">Threads</span></button><button class="icon-btn side-tog" data-act="side-cycle" title="Shrink the sidebar (icons only, then full screen)" aria-label="Shrink the sidebar">${ICON.sidebar}</button><button class="icon-btn" data-act="search-open" title="Search (⌘K)" aria-label="Search">${ICON.search}</button><button class="icon-btn" data-act="add" title="New (N)" aria-label="New">${ICON.plus}</button></div>
+    <div class="sb-tiles">
+      ${tileB('home', ICON.home, 'Home', `${list.length} building`, '#8fb3ff', S.route === 'home' && !S.filter)}
+      ${tileB('triage', ICON.tag, 'Ideas', inboxN ? `${inboxN} waiting` : 'Inbox', '#f2c46d', S.route === 'triage' || (ideas && S.route === 'group' && S.gid === ideas.id && !S.filter))}
+      ${tileB('phone', ICON.phone, 'Phone', 'Widgets · Screens', '#7ad19a', S.route === 'phone')}
+      ${tileB('shelf', ICON.stack, 'Shelf', `${projectsIn('shipped').length} shipped · ${projectsIn('hold').length} on hold`, '#c88cf2', shelfOn)}
+    </div>
+    <div class="sb-h"><span>Building</span>${mineN ? `<small>${mineN} on you</small>` : ''}</div>
+    <div class="sb-list">${list.map(sbRow).join('') || '<p class="wm-empty">Nothing in Building.</p>'}</div>
+    <div class="sb-foot"><button class="sb-btn" data-act="sync" title="Copy &quot;sync threads&quot; and open a new Builds chat">${ICON.sync}<span class="lbl">Sync</span></button><button class="sb-btn" data-act="settings" title="Settings">${ICON.gear}<span class="lbl">Settings</span></button></div>`;
+}
+function sbRow(s) {
+  const sel = (S.route === 'project' && S.pid === s.id) || (wide() && S.route === 'home' && !S.filter && deckList()[S.deckIdx || 0] === s);
+  const par = parentProj(s), chat = currentChat(s);
+  const sub = [par ? `in ${par.name}` : '', chat ? shortName(chat) : syncOf(s).build || ''].filter(Boolean).join(' · ');
+  return `<button class="sproj wmr${sel ? ' on' : ''}${colorCls(colorOf(s))}" data-act="wm-go" data-id="${s.id}" title="${esc(s.name)}">${gIcon(s)}<span class="wm-t"><b>${esc(s.name)}</b><small>${esc(sub)}</small></span>${isMine(s) ? '<i class="sb-you">YOU</i>' : ''}${liveOf(s)?.state === 'down' ? '<i class="dot stuck" title="Down"></i>' : ''}</button>`;
+}
+// threads-57: the Shelf page: every tier that isn't Building, then the folders, pins, Guide and Archived Chats.
+function shelfHTML() {
+  const p = pins(), na = archived().length;
+  const tier = (t, label) => { const l = projectsIn(t); return `<section class="blk"><div class="blk-h"><h2>${label}</h2><span class="muted">${l.length}</span></div>${l.length ? `<div class="plist glass">${nestedIn(t).map(([x, d]) => prow(x, d, true)).join('')}</div>` : '<p class="muted" style="margin:0 4px">Nothing here.</p>'}</section>`; };
+  const row = (act, extra, ic, label, n) => `<button class="shelf-row" data-act="${act}" ${extra}><span class="sic">${ic}</span><b>${label}</b><small>${n || ''}</small></button>`;
+  return `<div class="page"><header class="ph"><h1>Shelf</h1><span class="muted">Everything that isn't Building</span></header>
+    ${tier('shipped', 'Shipped')}${tier('hold', 'On Hold')}${tier('backlog', 'Backlog')}${tier('archived', 'Archived')}
+    <section class="blk"><div class="blk-h"><h2>Chats &amp; Folders</h2></div><div class="flat glass shelf-rows">
+      ${['general', 'shortcuts', 'sync'].map((k) => row('sys', `data-k="${k}"`, SYSTEM[k].icon, SYSTEM[k].name, sysCount(k))).join('')}
+      ${row('go', 'data-r="archive"', '🗄️', 'Archived Chats', na)}
+      ${row('go', 'data-r="guide"', '🧭', 'Guide', '')}
+    </div></section>
+    ${p.length ? `<section class="blk"><div class="blk-h"><h2>Pinned</h2></div><div class="flat glass">${p.map(pinRow).join('')}</div></section>` : ''}</div>`;
 }
 // ---------- Whose move (threads-39, concept A): Your Move / Claude's Move / The Shelf ----------
 // Building projects split by whose turn it is (flat: a sub-project shows "in <parent>" under its name), then the Shelf:
@@ -2808,6 +2854,7 @@ function renderMain() {
   else if (S.route === 'group' && secById(S.gid)) el.innerHTML = sysPageHTML(secById(S.gid));
   else if (S.route === 'archive') el.innerHTML = archiveHTML();
   else if (S.route === 'shipped') el.innerHTML = shippedHTML();
+  else if (S.route === 'shelf') el.innerHTML = shelfHTML();
   else if (S.route === 'projects' && !wide()) el.innerHTML = projectsHTML();
   else el.innerHTML = homeHTML();
   if (el.querySelector('.deck')) deckWire(el);
@@ -3138,10 +3185,7 @@ function openDeckSheet(id) { const s = secById(id); if (s) openSheet(`<div class
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-proj]'); if (a) localStorage.setItem('threads.lastProj', a.dataset.proj);
 }, true);
-function searchOpen() {
-  if (wide()) { if (S.route !== 'home' || S.view !== 'main') go('home'); const i = $('#side .filter-inp, .filter-inp'); i?.focus(); return; }
-  openSearch();
-}
+function searchOpen() { openSearch(); } // threads-57: the computer and open Duo use the Search screen too
 // threads-54: phones get their own Search screen (type, or browse every project by icon) instead of jumping to the bar at the top
 function openSearch() {
   closeSearch(true);
@@ -5265,12 +5309,12 @@ document.addEventListener('keydown', (ev) => {
     ev.preventDefault();
     if (S.view === 'detail') backToMain();
     closeSheet();
-    const f = wide() ? $('#filter') : ($('#filter-m') || (go('home'), $('#filter-m')));
-    f?.focus(); f?.select(); return;
+    openSearch(); return; // threads-57
   }
   if (S.token && ((mod && ev.key.toLowerCase() === 'n') || (!mod && !typing && ev.key === 'n' && !$('#sheet').classList.contains('on')))) {
     ev.preventDefault(); openAdd(); return;
   }
+  if (ev.key === 'Escape' && $('#srch')) { closeSearch(); return; }
   if (ev.key === 'Escape') {
     if ($('#sheet').classList.contains('on')) closeSheet();
     else if (S.panel) closePanel();
