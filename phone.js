@@ -476,8 +476,8 @@ async function loadScripts(opts) {
 /* =====================================================================
    6. UI
    ===================================================================== */
-const st = { tab: 'home', focus: 'personal', view: 'open', script: 'all', where: 'closed', size: 'medium', time: 'now', dark: true };
-try { Object.assign(st, JSON.parse(localStorage.getItem('threads.phone') || '{}')); } catch (e) {}
+const st = { page: 'widgets', sec: null, fx: null, view: 0, wsize: 'medium', wwhere: 'closed', wopen: null, time: 'now', dark: true };
+try { const o = JSON.parse(localStorage.getItem('threads.phone') || '{}'); if (o.page) Object.assign(st, o); } catch (e) {} // threads-53: older saved state (tabs + chips) is dropped
 const save = () => { try { localStorage.setItem('threads.phone', JSON.stringify(st)); } catch (e) {} };
 const OFFSET = () => { if (st.time === 'now') return 0; const d = new RealDate(); const h = st.time === 'am' ? 9 : 18; const t = new RealDate(d); t.setHours(h, st.time === 'am' ? 40 : 20, 0, 0); return t - d; };
 let root = null, opts = {}, renderToken = 0;
@@ -539,6 +539,73 @@ const CSS = `
 .px-pop code{font:600 13px ui-monospace,Menlo,monospace;background:rgba(255,255,255,.1);padding:2px 6px;border-radius:6px}
 .px-today{display:grid;grid-template-columns:repeat(2,auto);gap:16px 12px;justify-content:start}
 .px-today .wide{grid-column:1/-1}
+/* threads-53: Widgets sections + Home Screens cards */
+.px{--ease:cubic-bezier(.2,.9,.2,1);min-width:0;max-width:100%}
+.px-pane{min-width:0}
+.px-switch{position:relative;display:flex;background:var(--phc);border:1px solid var(--line,rgba(255,255,255,.1));border-radius:22px;padding:4px;margin:2px 0 14px;max-width:420px}
+.px-switch button{position:relative;flex:1;height:38px;border:0;background:none;color:inherit;font:600 14px system-ui;cursor:pointer;z-index:1}
+.px-pill{position:absolute;top:4px;bottom:4px;width:calc((100% - 8px) / 2);border-radius:18px;background:var(--ink,#fff);transition:left .4s cubic-bezier(.3,1.3,.5,1)}
+.px-switch button[aria-selected="true"]{color:var(--night,#111)}
+.px-pane.px-in-r{animation:px-inr .45s var(--ease)}.px-pane.px-in-l{animation:px-inl .45s var(--ease)}
+@keyframes px-inr{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
+@keyframes px-inl{from{opacity:0;transform:translateX(-48px)}to{opacity:1;transform:none}}
+@keyframes px-pop{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+.px-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-width:760px}
+.px-tile{position:relative;height:230px;border-radius:24px;border:1px solid color-mix(in srgb,var(--c) 40%,transparent);background:color-mix(in srgb,var(--c) 13%,transparent);color:inherit;font:inherit;text-align:left;padding:14px;display:flex;flex-direction:column;gap:2px;overflow:hidden;cursor:pointer;animation:px-pop .45s cubic-bezier(.2,1.3,.4,1) both;transition:transform .18s}
+.px-tile:active,.px-fcard:active{transform:scale(.96)}
+.px-ico{width:36px;height:36px;border-radius:18px;background:var(--c);display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.px-tn{font:700 18px system-ui}.px-tc{font:600 13px system-ui;color:var(--c)}
+.px-peek{position:absolute;left:14px;bottom:12px;width:130px;height:96px}
+.px-peek>*{position:absolute;border-radius:16px;box-shadow:0 10px 20px rgba(0,0,0,.5)}
+.px-peek>:first-child{left:34px;top:0;transform:rotate(8deg);opacity:.7}.px-peek>:last-child{left:0;top:8px;transform:rotate(-4deg)}
+.px-thumb{border-radius:12px}
+.px-dhead{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.px-back{width:44px;height:44px;flex:none;border-radius:22px;border:0;background:var(--phc);color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.px-dt{flex:1;min-width:0;display:flex;flex-direction:column}.px-dt b{font:700 22px system-ui;color:var(--c)}.px-dt small{font:12px system-ui;color:var(--ink-2,#aab)}
+.px-dt em,.px-fn em{font:600 10.5px system-ui;font-style:normal;color:#ff9f0a;background:rgba(255,159,10,.16);border-radius:6px;padding:1px 6px;margin-left:6px}
+.px-dt small em{margin:0 4px 0 0}
+.px-dots{display:flex;gap:5px}.px-dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.25);transition:width .35s}
+.px-seg{position:relative;display:flex;background:var(--phc);border-radius:20px;padding:3px;margin:0 0 6px;max-width:560px}
+.px-seg button{position:relative;flex:1;height:36px;border:0;background:none;color:inherit;font:600 13px system-ui;cursor:pointer;z-index:1;transition:color .3s}
+.px-seg .px-pill{top:3px;bottom:3px;width:calc((100% - 6px) / var(--n));background:var(--c,#fff)}
+.px-seg button[aria-pressed="true"]{color:#0b0b10}
+.px-rows{max-width:560px}
+.px-wrow{border-bottom:1px solid var(--line,rgba(255,255,255,.08));animation:px-pop .4s cubic-bezier(.2,1.3,.4,1) both}
+.px-rbtn{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
+.px-rbtn>svg{transition:transform .35s}.px-wrow.open .px-rbtn>svg{transform:rotate(90deg)}
+.px-th,.px-sth{width:52px;height:52px;flex:none;border-radius:12px;background:var(--phc);overflow:hidden}
+.px-rt{flex:1;min-width:0;display:flex;flex-direction:column}.px-rt b{font:600 15px system-ui}.px-rt small{font:12px system-ui;color:var(--ink-2,#aab)}
+.px-rt code{font:600 12px ui-monospace,Menlo,monospace;color:var(--c)}
+.px-exp{max-height:0;overflow:hidden;transition:max-height .5s var(--ease)}
+.px-ein{display:flex;flex-direction:column;gap:10px;padding:4px 0 16px}
+.px-ew{align-self:center;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:100%}
+.px-on{margin:0;font:12.5px system-ui;color:var(--ink-2,#aab)}
+.px-cbtn{height:48px;border-radius:24px;border:0;background:var(--c);color:#0b0b10;font:700 15px system-ui;cursor:pointer}
+.px-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 12px;max-width:820px}
+.px-fcard{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;animation:px-pop .45s cubic-bezier(.2,1.3,.4,1) both;transition:transform .18s;min-width:0}
+.px-shot{display:block;width:100%;aspect-ratio:466/678;border-radius:20px;overflow:hidden;box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent),0 10px 24px rgba(0,0,0,.45);background:var(--phc)}
+.px-shot .px-scale{border-radius:20px}
+.px-fn{display:flex;align-items:center;gap:7px;font:600 15px system-ui}.px-fn i{width:8px;height:8px;border-radius:4px;background:var(--c);flex:none}
+.px-ft{font:12px system-ui;color:var(--ink-2,#aab);line-height:1.35}
+.px-segs{display:flex;gap:6px;margin:0 0 10px;max-width:560px}
+.px-segs button{flex:1;border:0;background:none;color:var(--ink-3,#889);padding:0;font:600 12px system-ui;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:44px;cursor:pointer}
+.px-segs span{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.px-segs i{display:block;height:4px;background:var(--c);transition:width .45s}
+.px-segs em{font-style:normal}
+.px-trackbox{overflow:hidden;max-width:560px;contain:inline-size}
+.px-track{display:flex;align-items:flex-start;transition:transform .5s var(--ease)}
+.px-slide{flex:none;display:flex;justify-content:center}
+.px-spot{border-radius:24px;outline:2px solid var(--c);outline-offset:3px;animation:px-glow 1.8s ease-in-out infinite}
+.px-spot.sel{outline-width:4px}
+@keyframes px-glow{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 70%,transparent)}50%{box-shadow:0 0 0 12px transparent}}
+.px-num{position:absolute;left:-10px;top:-10px;width:26px;height:26px;border-radius:13px;background:var(--c);color:#0b0b10;font:700 14px/26px system-ui;text-align:center;z-index:2}
+.px-hint{margin:10px 0 0;font:13px system-ui;color:var(--ink-2,#aab)}
+.px-sheet{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,calc(env(safe-area-inset-right) + 10px));bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:520px;margin:0 auto;background:#1c1c26;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:14px;box-shadow:0 -10px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:12px;z-index:9998;transform:translateY(140%);transition:transform .45s cubic-bezier(.2,1.1,.3,1)}
+.px-sheet.up{transform:none}
+html[data-duo] .px-sheet{right:calc(max(var(--sar,0px),var(--duo-rail,68px) + 14px) + 10px)}
+.px-sh{display:flex;align-items:center;gap:12px}
+.px-x{width:44px;height:44px;border-radius:22px;border:0;background:#2a2a35;color:#fff;font-size:16px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.px *{animation:none!important;transition:none!important}}
 `;
 
 function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
@@ -569,45 +636,7 @@ async function widgetEl(script, mode, family, where, box) {
 }
 const afterPaint = (node) => requestAnimationFrame(() => fitText(node));
 
-function header() {
-  const v = Object.keys(SCRIPTS).map((k) => `${SCRIPTS[k].phone} ${esc(SRC[k] ? SRC[k].ver : '…')}`).join(' · ');
-  const from = Object.keys(SCRIPTS).map((k) => SRC[k] && SRC[k].from).filter(Boolean);
-  const src = from.every((f) => f === 'Threads Docs') ? 'from Threads Docs' : from.some((f) => f === 'Threads Docs') ? 'from Threads Docs + the copy bundled with Threads' : 'from the copies bundled with Threads';
-  return `<h2>Phone</h2><p class="px-sub">Your Duo's home screens and every Scriptable widget. Widgets run the real scripts (${v}, ${src}) with sample data.</p>
-    <div class="px-tabs"><button data-ph="tab" data-v="home" class="${st.tab === 'home' ? 'on' : ''}">Home Screens</button><button data-ph="tab" data-v="widgets" class="${st.tab === 'widgets' ? 'on' : ''}">Widgets</button></div>`;
-}
-const chip = (k, v, label, extra) => `<button class="px-chip${st[k] === v ? ' on' : ''}" data-ph="${k}" data-v="${v}">${extra || ''}${label}</button>`;
-const lookRow = () => `<div class="px-row"><span class="lab">Time and Look</span>${chip('time', 'now', 'Now')}${chip('time', 'am', '9:40 AM')}${chip('time', 'pm', '6:20 PM')}<span style="width:8px"></span><button class="px-chip${st.dark ? ' on' : ''}" data-ph="dark" data-v="1">Dark</button><button class="px-chip${!st.dark ? ' on' : ''}" data-ph="dark" data-v="0">Light</button></div>`;
-
-/* ---------- Widgets tab ---------- */
-async function widgetsTab(body, token) {
-  const lock = st.where === 'lock';
-  const sizes = st.where === 'today' ? ['small', 'medium', 'large'] : ['small', 'medium', 'large', 'extraLarge'];
-  if (!lock && !sizes.includes(st.size)) st.size = 'medium';
-  body.innerHTML = `
-    <div class="px-row"><span class="lab">Script</span>${chip('script', 'all', 'All')}${Object.keys(SCRIPTS).map((k) => chip('script', k, SCRIPTS[k].phone)).join('')}</div>
-    <div class="px-row"><span class="lab">Where</span>${Object.keys(WHERE).map((k) => chip('where', k, WHERE[k].name)).join('')}</div>
-    ${lock ? '' : `<div class="px-row"><span class="lab">Size</span>${sizes.map((k) => chip('size', k, FAM_NAME[k])).join('')}</div>`}
-    ${lookRow()}
-    <div class="px-note">${lock ? '<b>Lock screen</b> sizes are Apple\'s published ones (not measured on the Duo yet). Pocket has no lock widgets.' : `<b>${WHERE[st.where].name} · ${FAM_NAME[st.size]}</b>: ${WHERE[st.where].box[st.size].join(' × ')} pt.${st.where === 'today' ? ' Today View widgets need <b>tv</b> in the Parameter.' : ''}${st.size === 'extraLarge' ? ' Extra Large is Duo-only; Pocket and Phone Widgets draw their Large layout in it.' : ''} Tap a Parameter to copy it.`}</div>
-    <div class="px-grid" id="px-wgrid"></div>`;
-  const grid = body.querySelector('#px-wgrid');
-  const list = MODES.filter(([s]) => st.script === 'all' || st.script === s).filter(([s]) => !lock || SCRIPTS[s].lock);
-  for (const [s, mode, name] of list) {
-    if (token !== renderToken) return;
-    const param = paramFor(mode, st.where);
-    const card = el(`<div class="px-card"><div class="px-t">${esc(name)}<small>${esc(SCRIPTS[s].phone)}</small></div></div>`);
-    if (lock) {
-      const box = el('<div class="px-lockbg"></div>');
-      for (const fam of ['accessoryRectangular', 'accessoryCircular', 'accessoryInline']) box.appendChild(await widgetEl(s, mode, fam, 'lock', WHERE.lock.box[fam]));
-      card.appendChild(box);
-    } else card.appendChild(await widgetEl(s, mode, st.size, st.where, WHERE[st.where].box[st.size]));
-    card.appendChild(el(`<button class="px-param" data-ph="copy" data-v="${esc(param)}">Parameter <code>${esc(param)}</code></button>`));
-    grid.appendChild(card); afterPaint(card);
-  }
-}
-
-/* ---------- Home Screens tab ---------- */
+/* ---------- Drawing a home screen (threads-51) ---------- */
 // Duo geometry (points). Closed: one page left of the 85pt strip. Open (sideways): two pages with the fold between.
 const GEO = {
   closed: { W: 466, H: 678, col: 67.5, cg: 21, row: 57.5, rg: 41, icon: 58, pages: [{ x: 24, y: 64 }] },
@@ -683,76 +712,229 @@ async function lockEl(f) {
   dev.appendChild(el(`<div class="ctl" style="top:${g.H - 70 - f.lock.controls.length * 64}px">${f.lock.controls.map((c) => `<div>${esc(c)}</div>`).join('')}</div>`));
   return dev;
 }
-async function homeTab(body, token) {
-  const f = FOCUS.find((x) => x.id === st.focus);
-  const isTV = st.focus === 'today';
-  body.innerHTML = `
-    <div class="px-row"><span class="lab">Focus</span>${FOCUS.map((x) => chip('focus', x.id, x.name, `<i style="background:${x.color}"></i>`)).join('')}${chip('focus', 'today', 'Today View', '<i style="background:#8e8e93"></i>')}</div>
-    ${lookRow()}
-    <div class="px-note">${isTV ? `<span class="px-badge">Checked</span>${esc(TODAY_VIEW.checked)} Same on every Focus.` : `<span class="px-badge${f.planned ? ' plan' : ''}">${f.planned ? 'Planned' : 'Checked'}</span>${esc(f.checked)}<br><b>Turns on:</b> ${esc(f.turnOn)}${f.lock.note ? `<br><b>Lock:</b> ${esc(f.lock.note)}` : ''}`}<br>Tap a widget to see its Parameter.</div>
-    <div class="px-views" id="px-views"></div>`;
-  const views = body.querySelector('#px-views');
-  const maxW = Math.max(280, (body.clientWidth || 600) - 4);
-  if (isTV) {
-    const sec = el('<div><p class="px-vt">Today View (swipe right from the first page)</p><div class="px-today"></div></div>');
-    const g = sec.querySelector('.px-today');
-    for (const it of TODAY_VIEW.items) {
-      if (token !== renderToken) return;
-      const box = WHERE.today.box[it.size];
-      const card = el(`<div class="px-card${it.size !== 'small' ? ' wide' : ''}"><div class="px-t">${esc((MODES.find((m) => m[0] === it.w.script && m[1] === it.w.mode) || [])[2] || it.w.mode)}<small>${FAM_NAME[it.size]}</small>${it.todo ? '<small>Still to add</small>' : ''}</div></div>`);
-      card.appendChild(await widgetEl(it.w.script, it.w.mode, it.size, 'today', box));
-      card.appendChild(el(`<button class="px-param" data-ph="copy" data-v="${esc(paramFor(it.w.mode, 'today'))}">Parameter <code>${esc(paramFor(it.w.mode, 'today'))}</code></button>`));
-      g.appendChild(card); afterPaint(card);
-    }
-    views.appendChild(sec); return;
+/* ---------- threads-53: two pages. Widgets = 4 sections you tap into; Home Screens = Focus cards you tap into ---------- */
+const SEC_ICON = { money: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', personal: 'M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21a8 8 0 0 1 16 0', builds: 'M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5', inc: 'M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2', other: 'M5 12h14M12 5v14' };
+// Grouped by what the widget is about, not which script draws it (Joe, Dec 13). Said at Work lives on the Home Depot screen, so Personal.
+const SECTIONS = [
+  { id: 'money', name: 'Money', color: '#30d158', items: [['brain', 'week'], ['brain', 'balances'], ['brain', 'paycheck'], ['pocket', 'money'], ['pocket', 'bills'], ['pocket', 'subs'], ['phone', 'spend']] },
+  { id: 'personal', name: 'Personal', color: '#0a84ff', items: [['pocket', 'today'], ['pocket', 'tomorrow'], ['pocket', 'week'], ['phone', 'remember'], ['phone', 'next'], ['phone', 'due'], ['phone', 'hd'], ['phone', 'said'], ['phone', 'liftoff'], ['phone', 'irina'], ['phone', 'jeremiah'], ['phone', 'people']] },
+  { id: 'builds', name: 'Builds', color: '#9d7bff', items: [['brain', 'current'], ['brain', 'next'], ['brain', 'active'], ['brain', 'health'], ['brain', 'live'], ['brain', 'shipped']] },
+  { id: 'inc', name: 'INC Systems', color: '#ff9f0a', items: [['phone', 'inc'], ['phone', 'onsite']] }
+];
+function allSections() { // a mode added to a script later still shows up, under Other
+  const seen = new Set(); SECTIONS.forEach((x) => x.items.forEach(([s, m]) => seen.add(s + '/' + m)));
+  const extra = MODES.filter(([s, m]) => !seen.has(s + '/' + m)).map(([s, m]) => [s, m]);
+  return extra.length ? [...SECTIONS, { id: 'other', name: 'Other', color: '#8e8e93', items: extra }] : SECTIONS;
+}
+const modeName = (s, m) => (MODES.find((x) => x[0] === s && x[1] === m) || [])[2] || m;
+const hasW = (list, s, m) => (list || []).some((i) => i.w && i.w.script === s && i.w.mode === m);
+function placesOf(s, m) {
+  const out = [];
+  FOCUS.forEach((f) => { const v = []; if (hasW(f.front, s, m)) v.push('Outside'); if (hasW(f.inside, s, m)) v.push('Inside'); if (hasW(f.lock.items, s, m)) v.push('Lock'); if (v.length) out.push(f.name + ' (' + v.join(', ') + ')'); });
+  if (hasW(TODAY_VIEW.items, s, m)) out.push('Today View');
+  return out;
+}
+const svgPath = (d, size, stroke, w) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="${w || 2.2}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const BACK = (label) => `<button class="px-back" data-ph="back" aria-label="${esc(label)}">${svgPath('M15 5l-7 7 7 7', 20, 'currentColor', 2.4)}</button>`;
+let lastPage = null;
+function switchHtml() {
+  const i = st.page === 'screens' ? 1 : 0, from = lastPage === null ? i : (lastPage === 'screens' ? 1 : 0);
+  lastPage = st.page;
+  return `<div class="px-switch" role="tablist"><span class="px-pill" style="left:calc(4px + ${from} * (100% - 8px) / 2)" data-to="${i}"></span><button role="tab" aria-selected="${!i}" data-ph="page" data-v="widgets">Widgets</button><button role="tab" aria-selected="${!!i}" data-ph="page" data-v="screens">Home Screens</button></div>`;
+}
+const thumb = async (s, m, px) => { const w = await widgetEl(s, m, 'small', 'closed', WHERE.closed.box.small); const b = scaled(w, 156, 156, px); b.classList.add('px-thumb'); afterPaint(w); return b; };
+
+/* ----- Widgets page ----- */
+async function widgetsHome(body, token) {
+  const S = allSections(), total = S.reduce((a, x) => a + x.items.length, 0);
+  body.innerHTML = `<p class="px-sub">${total} widgets in ${S.length} sections · tap one</p><div class="px-tiles"></div>`;
+  const grid = body.querySelector('.px-tiles');
+  S.forEach((x, i) => grid.appendChild(el(`<button class="px-tile" data-ph="sec" data-v="${i}" style="--c:${x.color};animation-delay:${i * 70}ms">
+    <span class="px-ico">${svgPath(SEC_ICON[x.id] || SEC_ICON.other, 19, '#0b0b10')}</span>
+    <span class="px-tn">${esc(x.name)}</span><span class="px-tc">${x.items.length} widgets</span><span class="px-peek"></span></button>`)));
+  for (let i = 0; i < S.length; i++) {
+    const peek = grid.children[i].querySelector('.px-peek'), it = S[i].items;
+    for (const [s, m] of [it[1] || it[0], it[0]]) { if (token !== renderToken) return; peek.appendChild(await thumb(s, m, 84)); }
   }
-  // Open spread: inside page on the left, front page on the right (closing shows the right page)
-  const go = GEO.open, open = frame(go, f.wall);
-  open.appendChild(el(`<div class="fold" style="left:${go.W / 2 - 1}px"></div>`));
-  open.appendChild(await pageEl(f.inside, go, go.pages[0], 'open'));
-  if (token !== renderToken) return;
-  open.appendChild(await pageEl(f.front, go, go.pages[1], 'open'));
-  open.appendChild(dockEl(go, 'open'));
-  const s1 = el('<div><p class="px-vt">Open · inside page (left) and front page (right)</p></div>'); s1.appendChild(scaled(open, go.W, go.H, maxW)); views.appendChild(s1); afterPaint(open);
-  if (token !== renderToken) return;
-  const gc = GEO.closed, closed = frame(gc, f.wall);
-  closed.appendChild(await pageEl(f.front, gc, gc.pages[0], 'closed'));
-  closed.appendChild(dockEl(gc, 'closed'));
-  const lock = await lockEl(f);
-  const pair = el('<div style="display:flex;flex-wrap:wrap;gap:22px"></div>');
-  const half = Math.min(maxW, Math.max(260, (maxW - 22) / 2));
-  const s2 = el('<div><p class="px-vt">Closed · front page</p></div>'); s2.appendChild(scaled(closed, gc.W, gc.H, half));
-  const s3 = el('<div><p class="px-vt">Lock screen</p></div>'); s3.appendChild(scaled(lock, gc.W, gc.H, half));
-  pair.appendChild(s2); pair.appendChild(s3); views.appendChild(pair); afterPaint(pair);
+}
+const SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
+const WHERES = [['closed', 'Outside'], ['open', 'Inside'], ['today', 'Today View'], ['lock', 'Lock']];
+const segHtml = (k, opts, cur) => { const i = Math.max(0, opts.findIndex((o) => o[0] === cur)); return `<div class="px-seg" style="--n:${opts.length}"><span class="px-pill" style="left:calc(3px + ${i} * (100% - 6px) / ${opts.length})"></span>${opts.map(([v, l]) => `<button data-ph="${k}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`; };
+function moveSeg(seg, v) {
+  const bs = [...seg.querySelectorAll('button')], i = Math.max(0, bs.findIndex((b) => b.dataset.v === v));
+  bs.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+  seg.querySelector('.px-pill').style.left = `calc(3px + ${i} * (100% - 6px) / ${bs.length})`;
+}
+async function sectionView(body, token) {
+  const S = allSections(); st.sec = Math.min(S.length - 1, Math.max(0, +st.sec || 0));
+  const x = S[st.sec];
+  body.style.setProperty('--c', x.color);
+  body.innerHTML = `<div class="px-dhead">${BACK('Back to sections')}<div class="px-dt"><b>${esc(x.name)}</b><small>${x.items.length} widgets · swipe for the next section</small></div>
+      <div class="px-dots">${S.map((y, i) => `<i style="${i === st.sec ? `width:18px;background:${y.color}` : ''}"></i>`).join('')}</div></div>
+    ${segHtml('wsize', SIZES, st.wsize)}
+    <div class="px-rows"></div>`;
+  const rows = body.querySelector('.px-rows');
+  x.items.forEach(([s, m], j) => rows.appendChild(el(`<div class="px-wrow" data-s="${s}" data-m="${m}" style="animation-delay:${j * 35}ms">
+      <button class="px-rbtn" data-ph="row"><span class="px-th"></span><span class="px-rt"><b>${esc(modeName(s, m))}</b><small>${esc(SCRIPTS[s].phone)}.js · <code>${esc(m)}</code></small></span>${svgPath('M9 5l7 7-7 7', 18, '#8a8a96', 2.4)}</button></div>`)));
+  swipeOn(body, (d) => { st.sec = (st.sec + d + S.length) % S.length; st.wopen = null; save(); render(d > 0 ? 'r' : 'l'); });
+  if (st.wopen) { const r = [...rows.children].find((n) => n.dataset.s + '/' + n.dataset.m === st.wopen); if (r) expandRow(r, false); }
+  for (const r of rows.children) { if (token !== renderToken) return; r.querySelector('.px-th').appendChild(await thumb(r.dataset.s, r.dataset.m, 52)); }
+}
+async function fillExp(exp, s, m) {
+  const w = st.wwhere === 'lock' && !SCRIPTS[s].lock ? 'closed' : st.wwhere;
+  const box = exp.querySelector('.px-ew'); box.innerHTML = '';
+  if (w === 'lock') { box.classList.add('px-lockbg'); for (const fam of ['accessoryRectangular', 'accessoryCircular', 'accessoryInline']) box.appendChild(await widgetEl(s, m, fam, 'lock', WHERE.lock.box[fam])); }
+  else {
+    box.classList.remove('px-lockbg');
+    const size = st.wsize, b = WHERE[w].box[size], maxW = Math.max(200, exp.clientWidth || 300);
+    const node = await widgetEl(s, m, size, w, b); box.appendChild(b[0] > maxW ? scaled(node, b[0], b[1], maxW) : node);
+  }
+  afterPaint(box);
+  const p = paramFor(m, w);
+  exp.querySelector('[data-ph="copy"]').dataset.v = p;
+  exp.querySelector('.px-cp').textContent = 'Copy Parameter: ' + p;
+}
+function expandRow(r, animate) {
+  const s = r.dataset.s, m = r.dataset.m, open = r.classList.contains('open');
+  r.parentNode.querySelectorAll('.px-wrow.open').forEach((o) => { o.classList.remove('open'); const e = o.querySelector('.px-exp'); if (e) { e.style.maxHeight = '0px'; setTimeout(() => e.remove(), 400); } });
+  if (open && animate !== false) { st.wopen = null; save(); return; }
+  st.wopen = s + '/' + m; save();
+  r.classList.add('open');
+  const places = placesOf(s, m), wheres = WHERES.filter(([v]) => v !== 'lock' || SCRIPTS[s].lock);
+  if (!wheres.some(([v]) => v === st.wwhere)) st.wwhere = 'closed';
+  const exp = el(`<div class="px-exp"><div class="px-ein"><div class="px-ew"></div>
+    <p class="px-on">${places.length ? 'On your screens: ' + places.map(esc).join(' · ') : 'Not on a home screen yet'}</p>
+    ${segHtml('wwhere', wheres, st.wwhere)}
+    <button class="px-cbtn" data-ph="copy" data-v=""><span class="px-cp"></span></button></div></div>`);
+  r.appendChild(exp);
+  fillExp(exp, s, m).then(() => { exp.style.maxHeight = (exp.firstChild.scrollHeight + 20) + 'px'; });
+  if (animate === false) exp.style.transition = 'none';
 }
 
-async function render() {
+/* ----- Home Screens page ----- */
+const FOCUS_CARDS = () => [...FOCUS, { id: 'today', name: 'Today View', color: '#8e8e93', turnOn: 'Swipe right from the first page; same on every Focus.', checked: TODAY_VIEW.checked, today: true }];
+const turnShort = (t) => String(t || '').replace(/\.$/, '');
+async function closedScreen(f) { const gc = GEO.closed, d = frame(gc, f.wall); d.appendChild(await pageEl(f.front, gc, gc.pages[0], 'closed')); d.appendChild(dockEl(gc, 'closed')); return d; }
+async function openScreen(f) { const go = GEO.open, d = frame(go, f.wall); d.appendChild(el(`<div class="fold" style="left:${go.W / 2 - 1}px"></div>`)); d.appendChild(await pageEl(f.inside, go, go.pages[0], 'open')); d.appendChild(await pageEl(f.front, go, go.pages[1], 'open')); d.appendChild(dockEl(go, 'open')); return d; }
+async function todayScreen() {
+  const gc = GEO.closed, d = frame(gc, ['#3b4350', '#0b0e14']);
+  const pg = await pageEl(TODAY_VIEW.items, gc, gc.pages[0], 'today');
+  pg.querySelectorAll('.px-wslot').forEach((s) => { s.dataset.tv = '1'; });
+  d.appendChild(pg); return d;
+}
+async function screensHome(body, token) {
+  const F = FOCUS_CARDS();
+  body.innerHTML = `<p class="px-sub">${F.length - 1} Focus screens and your Today View · tap one</p><div class="px-cards"></div>`;
+  const grid = body.querySelector('.px-cards');
+  F.forEach((f, i) => grid.appendChild(el(`<button class="px-fcard" data-ph="focus" data-v="${f.id}" style="--c:${f.color};animation-delay:${i * 60}ms"><span class="px-shot"></span>
+    <span class="px-fn"><i></i>${esc(f.name)}${f.planned ? '<em>Planned</em>' : ''}</span><span class="px-ft">${esc(turnShort(f.turnOn))}</span></button>`)));
+  for (let i = 0; i < F.length; i++) {
+    if (token !== renderToken) return;
+    const shot = grid.children[i].querySelector('.px-shot'), w = shot.clientWidth || 150;
+    const dev = F[i].today ? await todayScreen() : await closedScreen(F[i]);
+    dev.querySelectorAll('[data-ph]').forEach((n) => n.removeAttribute('data-ph')); // the card opens; widgets get tapped inside
+    shot.appendChild(scaled(dev, GEO.closed.W, GEO.closed.H, w)); afterPaint(dev);
+  }
+}
+let sheetEl = null;
+const closeSheet = () => { if (sheetEl) { const s = sheetEl; sheetEl = null; s.classList.remove('up'); setTimeout(() => s.remove(), 400); } root && root.querySelectorAll('.px-spot.sel').forEach((n) => n.classList.remove('sel')); };
+function openSheet(slot) {
+  closeSheet();
+  slot.classList.add('sel');
+  const s = slot.dataset.s, m = slot.dataset.m, view = slot.closest('.px-slide')?.dataset.label || '', p = slot.dataset.tv === '1' ? paramFor(m, 'today') : m;
+  const c = getComputedStyle(slot).getPropertyValue('--c') || '#fff';
+  sheetEl = el(`<div class="px-sheet" style="--c:${c}"><div class="px-sh"><span class="px-sth"></span><span class="px-rt"><b>${esc(modeName(s, m))}</b><small>${esc(FAM_NAME[slot.dataset.size] || '')} · ${esc(view)} · ${esc(SCRIPTS[s].phone)}.js</small></span><button class="px-x" aria-label="Close">✕</button></div>
+    <button class="px-cbtn">Copy Parameter: ${esc(p)}</button></div>`);
+  sheetEl.querySelector('.px-x').onclick = closeSheet;
+  sheetEl.querySelector('.px-cbtn').onclick = () => copyParam(p);
+  document.body.appendChild(sheetEl); // body: the page wrapper animates with a transform, which would pin a fixed sheet to it. Threads removes it when you leave Phone
+  const tb = document.querySelector('#tabbar'), tr = tb && !document.documentElement.hasAttribute('data-duo') ? tb.getBoundingClientRect() : null;
+  if (tr && tr.height > 0 && tr.top < innerHeight) sheetEl.style.bottom = (innerHeight - tr.top + 10) + 'px'; // sit above the phone tab bar
+  thumb(s, m, 52).then((t) => sheetEl && sheetEl.querySelector('.px-sth').appendChild(t));
+  requestAnimationFrame(() => requestAnimationFrame(() => sheetEl && sheetEl.classList.add('up')));
+}
+async function focusView(body, token) {
+  const f = FOCUS_CARDS().find((x) => x.id === st.fx);
+  if (!f) { st.fx = null; return screensHome(body, token); }
+  const views = f.today ? [['Today View', todayScreen]] : [['Outside', () => closedScreen(f)], ['Inside', () => openScreen(f)], ['Lock Screen', () => lockEl(f)]];
+  st.view = Math.min(views.length - 1, Math.max(0, +st.view || 0));
+  body.style.setProperty('--c', f.color);
+  body.innerHTML = `<div class="px-dhead">${BACK('Back to all screens')}<div class="px-dt"><b>${esc(f.name)}</b><small>${f.planned ? '<em>Planned</em> ' : ''}${esc(turnShort(f.turnOn))}</small></div></div>
+    <div class="px-segs">${views.map(([l], i) => `<button data-ph="view" data-v="${i}"><span><i style="width:${i <= st.view ? 100 : 0}%"></i></span><em>${l}</em></button>`).join('')}</div>
+    <div class="px-trackbox"><div class="px-track"></div></div>
+    <p class="px-hint"></p>`;
+  const W = body.querySelector('.px-trackbox').clientWidth || 340, track = body.querySelector('.px-track');
+  track.style.transform = `translateX(${-W * st.view}px)`;
+  swipeOn(body.querySelector('.px-trackbox'), (d) => setView(body, st.view + d));
+  for (let i = 0; i < views.length; i++) {
+    if (token !== renderToken) return;
+    const [label, build] = views[i], slide = el(`<div class="px-slide" data-label="${label}" style="width:${W}px"></div>`);
+    track.appendChild(slide);
+    const dev = await build(), g = label === 'Inside' ? GEO.open : GEO.closed;
+    const box = scaled(dev, g.W, g.H, label === 'Inside' ? W : Math.min(W, 360)); slide.appendChild(box); afterPaint(dev);
+    const spots = [...dev.querySelectorAll('.px-wslot')];
+    spots.forEach((n, k) => { n.classList.add('px-spot'); n.style.setProperty('--c', f.color); n.appendChild(el(`<b class="px-num">${k + 1}</b>`)); });
+    slide.dataset.n = spots.length;
+    const seg = body.querySelectorAll('.px-segs em')[i]; if (seg && spots.length) seg.textContent = label + ' · ' + spots.length;
+    hint(body);
+  }
+}
+function hint(body) {
+  const sl = body.querySelectorAll('.px-slide'), cur = sl[st.view], n = cur ? +cur.dataset.n : 0, next = sl[st.view + 1] || sl[st.view - 1];
+  const h = body.querySelector('.px-hint'); if (!h) return;
+  h.textContent = (n ? 'Tap a glowing widget for its Parameter' : 'No Scriptable widgets on this one') + (next ? ' · swipe for ' + next.dataset.label : '');
+}
+function setView(body, v) {
+  const n = body.querySelectorAll('.px-segs button').length; v = Math.max(0, Math.min(n - 1, v));
+  if (v === st.view) return; st.view = v; save(); closeSheet();
+  const sl = body.querySelector('.px-slide'), W = sl ? sl.offsetWidth : body.querySelector('.px-trackbox').clientWidth;
+  body.querySelector('.px-track').style.transform = `translateX(${-W * v}px)`;
+  body.querySelectorAll('.px-segs i').forEach((i, j) => { i.style.width = j <= v ? '100%' : '0%'; });
+  hint(body);
+}
+function swipeOn(node, go) {
+  let x0 = null, y0 = 0;
+  node.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  node.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) go(dx < 0 ? 1 : -1); }, { passive: true });
+}
+
+async function render(dir) {
   if (!root) return;
   const token = ++renderToken;
-  root.innerHTML = header() + '<div id="px-body"></div>';
+  closeSheet();
+  root.innerHTML = switchHtml() + `<div class="px-pane${dir ? ' px-in-' + dir : ''}" id="px-body"></div>`;
+  requestAnimationFrame(() => { const p = root.querySelector('.px-switch .px-pill'); if (p) p.style.left = `calc(4px + ${p.dataset.to} * (100% - 8px) / 2)`; });
   const body = root.querySelector('#px-body');
-  if (st.tab === 'widgets') await widgetsTab(body, token); else await homeTab(body, token);
+  if (st.page === 'screens') await (st.fx ? focusView(body, token) : screensHome(body, token));
+  else await (st.sec !== null && st.sec !== undefined ? sectionView(body, token) : widgetsHome(body, token));
 }
 function onClick(e) {
   const b = e.target.closest('[data-ph]');
   if (!b || !root || !root.contains(b)) return;
   const k = b.dataset.ph, v = b.dataset.v;
   if (k === 'copy') return copyParam(v);
-  if (k === 'slot') {
-    const s = SCRIPTS[b.dataset.s], name = (MODES.find((m) => m[0] === b.dataset.s && m[1] === b.dataset.m) || [])[2] || b.dataset.m;
-    return pop(`<b>${esc(name)}</b> · ${esc(s.phone)} · ${esc(FAM_NAME[b.dataset.size] || '')}<br>Parameter: <code>${esc(b.dataset.m)}</code> <button class="px-chip" style="margin-left:6px" onclick="navigator.clipboard&&navigator.clipboard.writeText('${b.dataset.m}')">Copy</button>`);
+  if (k === 'slot') return openSheet(b);
+  if (k === 'row') return expandRow(b.closest('.px-wrow'));
+  if (k === 'view') return setView(root.querySelector('#px-body'), +v);
+  if (k === 'wsize' || k === 'wwhere') {
+    st[k] = v; save(); moveSeg(b.closest('.px-seg'), v);
+    const r = root.querySelector('.px-wrow.open'); if (r) { const exp = r.querySelector('.px-exp'); fillExp(exp, r.dataset.s, r.dataset.m).then(() => { exp.style.maxHeight = (exp.firstChild.scrollHeight + 20) + 'px'; }); }
+    return;
   }
-  if (k === 'dark') st.dark = v === '1';
-  else st[k] = v;
-  save(); render();
+  if (k === 'page') { if (st.page === v) { st.sec = null; st.fx = null; } st.page = v; save(); return render(); }
+  if (k === 'sec') { st.sec = +v; st.wopen = null; save(); return render('r'); }
+  if (k === 'focus') { st.fx = v; st.view = 0; save(); return render('r'); }
+  if (k === 'back') { if (st.page === 'screens') st.fx = null; else st.sec = null; save(); return render('l'); }
 }
+let resizeT = null;
+addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (root && root.isConnected && st.page === 'screens' && st.fx) render(); }, 300); });
 
 PH.attach = async function (container, o) {
   opts = o || {};
   if (!document.getElementById('ph-css')) { const s = document.createElement('style'); s.id = 'ph-css'; s.textContent = CSS; document.head.appendChild(s); }
   if (!root) { root = document.createElement('div'); root.className = 'px'; root.addEventListener('click', onClick); }
   container.innerHTML = ''; container.appendChild(root);
-  if (root.dataset.ready === '1') return;
+  if (root.dataset.ready === '1') { closeSheet(); return; }
   root.innerHTML = '<h2>Phone</h2><p class="px-sub">Loading your widget scripts…</p>';
   await loadScripts(opts);
   root.dataset.ready = '1';

@@ -1201,7 +1201,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-52'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-53'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -2560,7 +2560,7 @@ function renderSide() {
     ${whoseMoveHTML()}
     <div class="sgap"></div>
     <button class="srow${on('triage')}${ideas && S.route === 'group' && S.gid === ideas.id && !S.filter ? ' on' : ''}" data-act="go" data-r="triage" title="Inbox: ideas and chats to file">${ICON.tag}<span class="lbl">Inbox</span>${nn ? `<i class="ncount">${nn}</i>` : sysCount('ideas') ? `<small>${sysCount('ideas')}</small>` : ''}</button>
-    <button class="srow${on('phone')}" data-act="go" data-r="phone" title="Phone: home screens and every widget">${ICON.phone}<span class="lbl">Phone</span></button>
+    <button class="srow${on('phone')}" data-act="go" data-r="phone" title="Phone: your widgets by section and every home screen">${ICON.phone}<span class="lbl">Phone</span></button>
     <div class="sh${folds.has('more') ? ' closed' : ''}" data-act="fold" data-v="more" role="button">${ICON.chev}<span>More</span></div>
     ${foldBox('more', more)}
     <div class="side-foot"><button class="srow" data-act="settings" title="Settings">${ICON.gear}<span class="lbl">Settings</span></button></div>`;
@@ -2770,6 +2770,7 @@ function phoneMount(box) {
   phoneLoading.then(go, () => { phoneLoading = null; box.innerHTML = '<p class="muted" style="margin-top:30px">Phone didn\'t load. Pull to refresh and try again.</p>'; });
 }
 function renderMain() {
+  if (S.route !== 'phone') document.querySelectorAll('.px-sheet').forEach((n) => n.remove()); // threads-53: the Phone widget sheet
   const el = $('#content');
   if (!el) return;
   const clr = $('#msearch .clear'); if (clr) clr.hidden = !S.filter;
