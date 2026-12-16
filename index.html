@@ -1245,7 +1245,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-59'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-60'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -2592,7 +2592,7 @@ function render() {
 // threads-59: sizes from the duo skill (open 669×951, or 808×1148 with Display Zoom); the old 890×626 guess is gone.
 const DUO_SIZES = [[466, 678], [669, 951], [808, 1148]];
 const near = (a, b) => Math.abs(a - b) <= 12;
-const duoSeen = () => { try { return localStorage.getItem('threads.duoSeen') === '1'; } catch { return false; } };
+const duoSeen = () => { try { return localStorage.getItem('threads.duoSeen') === '1' || localStorage.getItem('threads.duo') === 'on'; } catch { return false; } }; // threads-60: Duo Layout On counts too
 // threads-59: match the Duo screen by the window's WIDTH (the one number iOS always gets right). `screen` can be stale
 // after you leave the app and come back, or after folding (466×678 while open), which left a black bar at the bottom.
 function duoMatch(hw) {
@@ -4820,6 +4820,8 @@ function settingsSections() {
       <p class="muted">This device only. On the iPhone Duo the clock and signal pill covers the top right, so the tabs and the Sync, Settings and Add buttons move into a pill on the right edge, like the Duo's dock. Auto turns it on when the screen is Duo-sized${isDuoScreen() ? ' (this screen is)' : ''}.</p>
       <div class="seg">${[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(([v, l]) => `<button class="${duoPref() === v ? 'on' : ''}" data-act="duo-set" data-v="${v}">${l}</button>`).join('')}</div>
       <p class="muted small" style="margin-top:8px">Screen Check: ${esc(S.screenCheck || `window ${innerWidth}×${innerHeight} · screen ${screen.width}×${screen.height}`)}</p>
+      ${S.vpLog?.length ? `<p class="muted small" style="margin-top:6px;white-space:pre-wrap">${esc(S.vpLog.join('\n'))}</p>` : ''}
+      <button class="btn ghost" data-act="copy-text" data-t="${esc([S.screenCheck, ...(S.vpLog || [])].join('\n'))}" data-msg="Screen Check copied">${ICON.copy}Copy Screen Check</button>
     </section>
     <section class="set"><h3>Sync</h3><p class="muted">The Sync button copies <b>sync threads</b> and opens a new chat in your Builds project. Last sync: ${S.settings.sync?.last_synced ? ago(S.settings.sync.last_synced) : 'never'}.</p>
       <label class="field"><span>Builds project link</span><input class="inp" id="bp-link" value="https://claude.ai/project/${esc(buildsProject())}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -5556,38 +5558,51 @@ applySide();
 
 // ---------- iOS home-screen fixes (Holdfast, Oct 2026) ----------
 const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-function fixViewport() {
+// threads-60: the Duo frame never shrinks at the same width. Coming back to the app, iOS can hand Threads a window
+// ~100pt short for a moment (or for good); the frame used to size itself from that and left a black bar under it.
+const VP_MAX = {}; // window width → tallest full height seen (probe + gap)
+S.vpLog = [];
+function vpLargeH() { const e = document.createElement('div'); e.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none'; document.body.appendChild(e); const h = e.getBoundingClientRect().height; e.remove(); return h; }
+function fixViewport(why) {
   const r = document.documentElement.style;
   const probe = document.createElement('div');
   probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
   document.body.appendChild(probe);
   const ph = probe.getBoundingClientRect().height;
   probe.remove();
-  let gap = 0;
+  const lvh = vpLargeH(), W = Math.round(innerWidth);
+  let gap = 0, m = null;
   if (isIOS && standalone()) {
     r.setProperty('--topgap', '26px'); // iOS 27 blurs the top edge
-    const land = innerWidth > innerHeight, m = duoSeen() ? duoMatch(ph) : null;
+    const land = innerWidth > innerHeight; m = duoSeen() ? duoMatch(ph) : null;
     // threads-59: on the Duo use the matched screen height (by window width), not `screen`, which goes stale after leaving the app.
     const sh = m ? m[1] : land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
     gap = sh - ph; gap = gap > 0 && gap < 160 ? Math.round(gap) : 0;
-    S.screenCheck = `window ${Math.round(innerWidth)}×${Math.round(ph)} · screen ${screen.width}×${screen.height} · match ${m ? m.join('×') : 'none'} · gap ${gap}`;
   }
+  let full = Math.round(Math.max(ph + gap, lvh));
+  const duo = document.documentElement.hasAttribute('data-duo-wide') || document.documentElement.hasAttribute('data-duo');
+  if (duo) { if (m) full = Math.max(full, m[1]); VP_MAX[W] = Math.max(VP_MAX[W] || 0, full); full = VP_MAX[W]; gap = Math.max(gap, Math.round(full - ph)); }
   r.setProperty('--gap', gap + 'px');
-  r.setProperty('--app-h', Math.round(ph + gap) + 'px'); // threads-35: the unfolded frame's real height, measured after every rotation
+  r.setProperty('--app-h', full + 'px'); // threads-35: the unfolded frame's real height, measured after every rotation
+  S.screenCheck = `${APP_VERSION} · window ${W}×${Math.round(ph)} · large ${Math.round(lvh)} · screen ${screen.width}×${screen.height} · match ${m ? m.join('×') : 'none'} · gap ${gap} · frame ${full}`;
+  if (why) { S.vpLog.unshift(`${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })} ${why}: window ${W}×${Math.round(ph)} · large ${Math.round(lvh)} · gap ${gap} · frame ${full}`); S.vpLog.length = Math.min(S.vpLog.length, 8); }
   // The unfolded Duo never scrolls the page (threads-33). If it was scrolled in another layout before a rotation, put it back.
   if (document.documentElement.hasAttribute('data-duo-wide') && (scrollY || scrollX)) scrollTo(0, 0);
 }
 // iOS reports the new size a moment after a rotation or fold, so measure again a few times (threads-35).
 let fixTimers = [];
-function fixSoon() {
-  fixViewport();
+function fixSoon(why) {
+  fixViewport(typeof why === 'string' ? why : null);
   fixTimers.forEach(clearTimeout);
-  fixTimers = [120, 400, 900].map((t) => setTimeout(() => { duoCheck(); fixViewport(); }, t));
+  fixTimers = [120, 400, 900, 1600, 2500].map((t) => setTimeout(() => { duoCheck(); fixViewport(); }, t));
 }
-window.addEventListener('resize', fixSoon);
+window.addEventListener('resize', () => fixSoon('resize'));
+// threads-60: the first touch after coming back measures again (iOS sometimes settles the window only then).
+let vpBackAt = 0;
+document.addEventListener('touchstart', () => { if (vpBackAt && Date.now() - vpBackAt < 60000) { vpBackAt = 0; fixSoon('first tap'); } }, { passive: true });
 // threads-37: coming back to the app (swipe away and back) doesn't fire resize, so measure again then too.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { fixSoon(); setTimeout(fixSoon, 1200); } });
-window.addEventListener('pageshow', () => fixSoon());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { vpBackAt = Date.now(); fixSoon('came back'); setTimeout(() => fixSoon('came back +1.2s'), 1200); } });
+window.addEventListener('pageshow', () => fixSoon('pageshow'));
 window.addEventListener('focus', () => fixSoon());
 window.addEventListener('orientationchange', fixSoon);
 window.visualViewport?.addEventListener('resize', fixSoon);
