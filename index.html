@@ -1245,7 +1245,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-58'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-59'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -2589,13 +2589,27 @@ function render() {
 // Duo screens: folded 466×678, unfolded ~1148×808 (points; 890×626 kept from the first guess). Auto turns
 // Duo mode on for those sizes; Settings can force it on or off on this device.
 // Folded = phone layout with the right rail (data-duo). Unfolded = computer layout kept clear of the clock strip (data-duo-wide).
-const DUO_SIZES = [[466, 678], [890, 626], [1148, 808]];
+// threads-59: sizes from the duo skill (open 669×951, or 808×1148 with Display Zoom); the old 890×626 guess is gone.
+const DUO_SIZES = [[466, 678], [669, 951], [808, 1148]];
 const near = (a, b) => Math.abs(a - b) <= 12;
+const duoSeen = () => { try { return localStorage.getItem('threads.duoSeen') === '1'; } catch { return false; } };
+// threads-59: match the Duo screen by the window's WIDTH (the one number iOS always gets right). `screen` can be stale
+// after you leave the app and come back, or after folding (466×678 while open), which left a black bar at the bottom.
+function duoMatch(hw) {
+  const W = Math.round(innerWidth), H = Math.round(hw ?? innerHeight);
+  let m = null;
+  for (const [a, b] of DUO_SIZES) for (const [w, h] of [[a, b], [b, a]]) {
+    if (Math.abs(w - W) > 14 || H > h + 14) continue;
+    if (!m || Math.abs(h - H) < Math.abs(m[1] - H)) m = [w, h];
+  }
+  return m;
+}
 // threads-32 fix: on the unfolded Duo the content column scrolls inside a screen-sized frame, so reset both.
 function toTop() { scrollTo(0, 0); const m = document.querySelector('.main'); if (m) m.scrollTop = 0; }
 function isDuoScreen() {
   const w = screen.width, h = screen.height;
-  return DUO_SIZES.some(([a, b]) => (near(w, a) && near(h, b)) || (near(w, b) && near(h, a)));
+  if (DUO_SIZES.some(([a, b]) => (near(w, a) && near(h, b)) || (near(w, b) && near(h, a)))) { try { localStorage.setItem('threads.duoSeen', '1'); } catch {} return true; }
+  return duoSeen() && !!duoMatch(); // stale screen: this device has shown a Duo screen before and the window width matches one
 }
 const duoPref = () => localStorage.getItem('threads.duo') || 'auto';
 const duoOn = () => !wide() && (duoPref() === 'on' || (duoPref() === 'auto' && isDuoScreen()));
@@ -4805,6 +4819,7 @@ function settingsSections() {
     <section class="set"><h3>iPhone Duo Layout</h3>
       <p class="muted">This device only. On the iPhone Duo the clock and signal pill covers the top right, so the tabs and the Sync, Settings and Add buttons move into a pill on the right edge, like the Duo's dock. Auto turns it on when the screen is Duo-sized${isDuoScreen() ? ' (this screen is)' : ''}.</p>
       <div class="seg">${[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(([v, l]) => `<button class="${duoPref() === v ? 'on' : ''}" data-act="duo-set" data-v="${v}">${l}</button>`).join('')}</div>
+      <p class="muted small" style="margin-top:8px">Screen Check: ${esc(S.screenCheck || `window ${innerWidth}×${innerHeight} · screen ${screen.width}×${screen.height}`)}</p>
     </section>
     <section class="set"><h3>Sync</h3><p class="muted">The Sync button copies <b>sync threads</b> and opens a new chat in your Builds project. Last sync: ${S.settings.sync?.last_synced ? ago(S.settings.sync.last_synced) : 'never'}.</p>
       <label class="field"><span>Builds project link</span><input class="inp" id="bp-link" value="https://claude.ai/project/${esc(buildsProject())}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -5551,9 +5566,11 @@ function fixViewport() {
   let gap = 0;
   if (isIOS && standalone()) {
     r.setProperty('--topgap', '26px'); // iOS 27 blurs the top edge
-    const land = innerWidth > innerHeight;
-    const sh = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-    gap = sh - ph; gap = gap > 0 && gap < 120 ? Math.round(gap) : 0;
+    const land = innerWidth > innerHeight, m = duoSeen() ? duoMatch(ph) : null;
+    // threads-59: on the Duo use the matched screen height (by window width), not `screen`, which goes stale after leaving the app.
+    const sh = m ? m[1] : land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    gap = sh - ph; gap = gap > 0 && gap < 160 ? Math.round(gap) : 0;
+    S.screenCheck = `window ${Math.round(innerWidth)}×${Math.round(ph)} · screen ${screen.width}×${screen.height} · match ${m ? m.join('×') : 'none'} · gap ${gap}`;
   }
   r.setProperty('--gap', gap + 'px');
   r.setProperty('--app-h', Math.round(ph + gap) + 'px'); // threads-35: the unfolded frame's real height, measured after every rotation
