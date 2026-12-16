@@ -54,9 +54,10 @@ export function cleanDoc(d) {
   }
   if ('live_ignore' in d) o.live_ignore = str(d.live_ignore, 60); // Ignore a Version Mismatch until the live version changes (threads-28)
   // Plans (threads-27): ideas saved for a project's next build chat. Text only.
-  if ('plans' in d) o.plans = list(d.plans, 50).map((x) => ({ id: str(x?.id, 40), text: str(x?.text, 500), added: iso(x?.added) || null,
+  if ('plans' in d) o.plans = list(d.plans, 50).map((x) => ({ id: str(x?.id, 40), text: str(x?.text, x?.queued ? 4000 : 500), added: iso(x?.added) || null, ...(iso(x?.sent_at) ? { sent_at: iso(x.sent_at) } : {}),
     for: str(x?.for, 80), from: /^https:\/\/claude\.ai\/chat\/[0-9a-f-]{36}$/i.test(str(x?.from, 80)) ? str(x.from, 80) : '',
     ...(x?.queued ? { queued: true } : {}) })).filter((x) => x.id && x.text); // queued (threads-58): a Change Queue item
+  if (iso(d.queue_snooze)) o.queue_snooze = iso(d.queue_snooze); // threads-65: "Not Yet" on the Home queue check
   // Change Queue (threads-58): when a build chat last used the queue.
   if (d.queue_used && typeof d.queue_used === 'object' && iso(d.queue_used.at)) o.queue_used = { at: iso(d.queue_used.at), n: Math.max(0, Math.min(50, +d.queue_used.n || 0)), build: str(d.queue_used.build, 60), by: str(d.queue_used.by, 20) };
   // Sub-projects (threads-32): the parent project's slug ("" = top level).

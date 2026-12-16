@@ -336,7 +336,7 @@ export function matchSpoken(projects, said) {
   return best ? best.s : null;
 }
 export async function queueChange({ project, text } = {}) {
-  const t = str(text, 500);
+  const t = str(text, 4000); // threads-65: long voice memos fit
   if (!project || !t) throw bad('project and text are required.');
   const { sections } = await loadAll();
   const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s));
