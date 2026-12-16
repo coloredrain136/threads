@@ -3,7 +3,7 @@
 // The key in the URL is the password. Wrong or missing key → 404, so the endpoint stays hidden.
 // It only touches Threads' own tables, and every write goes through the same secret stripping as the app.
 import { safeEqual, body } from './_lib/auth.js';
-import { applySync, status, savePlan, moveTier } from './_lib/apply.js';
+import { applySync, status, savePlan, moveTier, clearQueue } from './_lib/apply.js';
 import { syncDocs } from './_lib/docs.js';
 import { getRegistry, getContext, writeUpdate, logSession } from './_lib/hub.js';
 import { APP_VERSION } from './_lib/version.js';
@@ -18,6 +18,7 @@ const INSTRUCTIONS = `Threads is Joe's dashboard for his Builds projects. Keep i
 - Sub-projects: a project can sit under a parent project (two levels at most: Build Screen is under Phone Setup; Pocket and Remember This are under Build Screen). If a sync finds a project or chat that looks like it belongs under another project, ask Joe which project is the parent and recommend one; only after he confirms, send "parent" (the parent's slug) on that project.
 - Inbox: in a sync, a chat you're sure about gets "project" (or "folder": general / ideas / shortcuts) and is filed automatically. A chat you're unsure about gets "home" (a project name or folder) plus a short "home_why", so Joe can file it with one tap in Threads → Inbox. Only the naming is left to Joe.
 - When Joe brings up an idea for a project outside that project's current build chat, ask whether he's working on it now or saving it for later. For later, save it with threads_save_plan (it lands in the project's Plans and goes into the next build chat's handoff).
+- Change Queue (threads-58): a project can have queued changes (Joe types or dictates them on its page; threads_get_context and threads_status return them as queued_changes). In that project's build chat, build them unless Joe says otherwise; once they've shipped, call threads_clear_queue with the project and the ids you built. Never clear changes you didn't build.
 - Threads Hub (threads-42): Threads is Joe's one brain across sectors (Builds, Liftoff, Personal, Money). Before working, pull context with threads_get_context (a project, or a sector). If a project has AI updates waiting, pick them up first. When another AI's work (or yours outside a Builds build chat) finishes something on a project, save it with threads_write_update. Log each working session once with threads_log_session (write_update already logs one, so don't do both for the same work). threads_get_registry lists the sectors, their Claude project instructions and their projects.
 Never send passwords, API keys, tokens or env var values. Env vars are names only.`;
 
@@ -81,6 +82,15 @@ const TOOLS = [
       },
     },
     annotations: { title: 'Save a Plan to a Project', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'threads_clear_queue',
+    title: 'Clear Used Changes from the Change Queue',
+    description: 'Remove queued changes from a project\'s Change Queue once a build chat has built and shipped them. Pass the ids from queued_changes (threads_get_context / threads_status) for just the ones you built; leave ids out only when you built every one. Threads shows Joe "Used in <build>".',
+    inputSchema: { type: 'object', required: ['project'], properties: {
+      project: s('Project name or slug.'), ids: { type: 'array', items: { type: 'string' }, description: 'Optional: ids of the queued changes you built. Leave out to clear all of them.' },
+      build: s('Optional: the build that used them, e.g. "threads-58".') } },
+    annotations: { title: 'Clear Used Changes from the Change Queue', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'threads_sync_docs',
@@ -147,6 +157,10 @@ async function callTool(name, args = {}) {
   if (name === 'threads_write_update') { const r = await writeUpdate(args); return text(r.error ? r.error : { ...r, note: `Saved as an AI Update on ${r.project} in Threads. Tell Joe in one line.` }, !!r.error); }
   if (name === 'threads_log_session') return text(await logSession(args));
   if (name === 'threads_sync_docs') return text({ ...(await syncDocs(args)), note: 'Docs are in Threads (More → Docs, and each project page). Tell Joe in one line.' });
+  if (name === 'threads_clear_queue') {
+    const r = await clearQueue(args);
+    return text(r.error ? r.error : { ...r, note: r.cleared ? `Cleared ${r.cleared} queued change${r.cleared === 1 ? '' : 's'} from ${r.project}. Tell Joe in one line.` : 'Nothing to clear.' }, !!r.error);
+  }
   if (name === 'threads_save_plan') {
     const r = await savePlan(args);
     return text(r.error ? r.error : { ...r, note: `Saved to ${r.project}'s Plans in Threads. Tell Joe in one line.` }, !!r.error);

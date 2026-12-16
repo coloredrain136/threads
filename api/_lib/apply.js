@@ -311,6 +311,24 @@ export async function savePlan({ project, text, for_chat, chat_link } = {}) {
   return { ok: true, project: s.name, saved: plan.text, for: plan.for, plans: plans.length };
 }
 
+// Change Queue (threads-58): a build chat that built the queued changes clears them (all, or the ids it built).
+export async function clearQueue({ project, ids, build } = {}) {
+  if (!project) throw bad('project is required.');
+  const { sections } = await loadAll();
+  const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s));
+  const s = findProject(projects, project);
+  if (!s) return { error: `No project called "${project}". Projects: ${projects.map((x) => x.name).join(', ')}` };
+  const d = { ...docOf(s) }, plans = Array.isArray(d.plans) ? d.plans : [];
+  const want = Array.isArray(ids) && ids.length ? new Set(ids.map(String)) : null;
+  const gone = plans.filter((p) => p.queued && (!want || want.has(String(p.id))));
+  if (!gone.length) return { ok: true, project: s.name, cleared: 0, left: plans.filter((p) => p.queued).length };
+  d.plans = plans.filter((p) => !gone.includes(p));
+  d.queue_used = { at: nowISO(), n: gone.length, build: str(build, 60), by: 'claude' };
+  d.updated_at = nowISO();
+  await q(db().from(T.sections).update({ doc: cleanDoc(d) }).eq('id', s.id));
+  return { ok: true, project: s.name, cleared: gone.length, items: gone.map((p) => p.text), left: d.plans.filter((p) => p.queued).length };
+}
+
 // Move a project to another tier (threads-34). Only when Joe asked or confirmed in the chat (the connector says so).
 // Leaves doc.tier_moved so the app can show "Moved by Claude" with Undo.
 const TIER_WORDS = { building: 'building', active: 'building', shipped: 'shipped', ship: 'shipped', live: 'shipped', done: 'shipped',
@@ -340,13 +358,13 @@ export async function status(projectName) {
     const d = docOf(s), sy = d.sync || {};
     return { name: s.name, slug: slugOf(s), tier: normTier(s.status), status: d.status || null, build: sy.build || null, deployed: sy.deployed ?? null,
       now: d.now || null, next: d.next || null, next_owner: sy.next_owner || null, current_chat: sy.current_chat || null, updates_in_chat: sy.updates_in_chat ?? null,
-      synced_at: sy.synced_at || null, sector: secName(s), ...((docOf(s).ai_updates || []).some((u) => !u.picked) ? { ai_updates_waiting: (docOf(s).ai_updates || []).filter((u) => !u.picked).length } : {}), ...(docOf(s).aliases?.length ? { aliases: docOf(s).aliases } : {}), gaps: (sy.gaps || []).map((g) => g.text), plans: (d.plans || []).length,
+      synced_at: sy.synced_at || null, sector: secName(s), ...((docOf(s).ai_updates || []).some((u) => !u.picked) ? { ai_updates_waiting: (docOf(s).ai_updates || []).filter((u) => !u.picked).length } : {}), ...(docOf(s).aliases?.length ? { aliases: docOf(s).aliases } : {}), gaps: (sy.gaps || []).map((g) => g.text), plans: (d.plans || []).filter((p) => !p.queued).length, ...((d.plans || []).some((p) => p.queued) ? { queued_changes: (d.plans || []).filter((p) => p.queued).length } : {}),
       ...(d.parent ? { parent: d.parent } : {}), ...(projects.some((x) => docOf(x).parent === slugOf(s)) ? { sub_projects: projects.filter((x) => docOf(x).parent === slugOf(s)).map((x) => x.name) } : {}) };
   };
   if (projectName && !one) return { error: `No project called "${projectName}". Projects: ${projects.map((s) => s.name).join(', ')}` };
   if (one) {
     const d = docOf(one), ids = new Set([one.id, ...sections.filter((s) => s.parent_id === one.id).map((s) => s.id)]);
-    return { ...brief(one), plans: (d.plans || []).map((p) => ({ text: p.text, for: p.for, added: p.added })), ...(d.timeline?.length ? { timeline: d.timeline } : {}), ...(d.now_pin ? { building_now: 'pinned' } : {}), links: d.links || [], recent_builds: (d.sync?.builds || []).slice(0, 10),
+    return { ...brief(one), plans: (d.plans || []).filter((p) => !p.queued).map((p) => ({ text: p.text, for: p.for, added: p.added })), queued_changes: (d.plans || []).filter((p) => p.queued).map((p) => ({ id: p.id, text: p.text, added: p.added })), ...(d.timeline?.length ? { timeline: d.timeline } : {}), ...(d.now_pin ? { building_now: 'pinned' } : {}), links: d.links || [], recent_builds: (d.sync?.builds || []).slice(0, 10),
       chats: chats.filter((c) => ids.has(c.section_id) && !c.archived_at).map((c) => ({ title: c.name, link: c.chat_uuid ? `https://claude.ai/chat/${c.chat_uuid}` : c.url })),
       stack: (d.tools || []).map((t) => t.name), env_names: (d.env || []).map((e) => e.name) };
   }

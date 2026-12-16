@@ -932,6 +932,10 @@ html[data-duo] .act{height:36px}
 .pj-dtiles .dk-tile{min-height:70px;padding:12px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
 .pj-dtiles .dk-tile.off{opacity:.55}
 .pj-dtiles + .tile-more,.pj-dtiles + .small{margin-top:10px}
+.q-add{display:flex;flex-direction:column;gap:8px}.q-box{min-height:64px;resize:vertical;font-size:16px}
+.q-btns{display:flex;gap:8px;justify-content:flex-end}.q-btns .q-mic{width:auto;margin:0;padding:8px 14px;font-size:14px;border-radius:999px}
+.q-list{margin-top:8px}.q-n{flex:none;width:20px;text-align:center;font-size:12px;font-weight:700;color:var(--muted)}
+.q-up{flex:none;width:28px;height:28px;border-radius:999px;color:var(--muted);font-size:15px}.q-foot{margin-top:8px}
 .plan.one{align-items:center;padding:6px 0}.plan.one .ymck{margin-top:0}
 .plan-l{flex:1;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;color:var(--ink);font-size:14px;padding:2px 0}
 .plan-l span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-l svg{width:14px;height:14px;opacity:.45;flex:none}
@@ -1241,7 +1245,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-57'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-58'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1466,7 +1470,7 @@ const linkTarget = () => (linkMode() === 'web' && !isIOS ? ' target="_blank" rel
 const sameItem = (a, b) => (a.chat_uuid && a.chat_uuid === b.chat_uuid) || (a.url && a.url === b.url);
 
 // ---------- state ----------
-const S = { homeTab: (() => { try { return localStorage.getItem('threads.homeTab') || 'hub'; } catch { return 'hub'; } })(), ctx: {}, routesHidden: (() => { try { return localStorage.getItem('threads.routesHidden') === '1'; } catch { return false; } })(),
+const S = { qDraft: {}, homeTab: (() => { try { return localStorage.getItem('threads.homeTab') || 'hub'; } catch { return 'hub'; } })(), ctx: {}, routesHidden: (() => { try { return localStorage.getItem('threads.routesHidden') === '1'; } catch { return false; } })(),
   token: localStorage.getItem('threads.token') || '',
   theme: localStorage.getItem('threads.theme') || 'midnight',
   sections: [], chats: [], settings: {},
@@ -2003,6 +2007,7 @@ const GUIDE = [
   ['tidy', '🧹', 'Tidy Up', 'Gentle suggestions: a Building project marked Paused or untouched for 10+ days. Move… lets you pick the tier; Keep hides it for 30 days. A project with an upcoming milestone, or on Building Now, never gets the untouched nudge.', ['Move…', 'Keep']],
   ['time', '🗓️', 'Timeline', 'Optional dates for a project: milestones like "Phone fully set up, tonight". Add them on the project page, or a build chat adds them for you. The next one shows on the project\'s card; late ones turn red. ✓ marks one done.', ['Add', 'Tonight', '✓']],
   ['next', '🎯', 'Next Step', 'The one thing that happens next on this project, and whose turn it is. Builds and syncs set it; Done hands it to Claude.', ['Waiting on You', 'Done']],
+  ['queue', '📝', 'Change Queue', 'Type or dictate changes for a project as you think of them. No AI rewrites them. Copy as Prompt bundles them into one prompt for any AI. A build chat builds them and clears them; Clear Queue empties it by hand (with Undo).', ['Queue It', 'Copy as Prompt', 'Clear Queue']],
   ['plans', '📌', 'Plans', 'Ideas saved for later. In any Builds chat, mention an idea and say it\'s for later: Claude saves it here. Start Next Chat puts them in the next build chat\'s first message.', ['Add', '✓ removes']],
   ['chats', '💬', 'Chats', 'Every Claude chat for this project. The current build chat is marked; tapping a chat opens it in the Claude app.', ['Open']],
   ['docs', '📄', 'Docs', 'Each project\'s Scope, Build Log and Carryover, synced by Claude. Tap one for a short summary or the full doc. Say "sync docs" in a Builds chat to refresh them. Read-only here: edits happen in Claude. (The full Docs page moves to the brain at zerogee.dev.)', ['sync docs']],
@@ -2169,15 +2174,63 @@ function savePlanLocal(id) {
   const s = secById(id), t = String($('#plan-text')?.value || '').trim().slice(0, 500);
   if (!s || !t) return toast('Type the plan first.', true);
   closeSheet();
-  setDoc(s, { plans: [...plansOf(s), { id: uid(), text: t, added: nowISO(), for: nextChatTitle(s), from: '' }] }, true);
+  setDoc(s, { plans: [...allPlansOf(s), { id: uid(), text: t, added: nowISO(), for: nextChatTitle(s), from: '' }] }, true);
   toast(`Saved to ${s.name}'s Plans`);
 }
 function planDone(id, pid) {
   const s = secById(id);
   if (!s) return;
-  const before = plansOf(s);
+  const before = allPlansOf(s), was = before.find((x) => x.id === pid);
   setDoc(s, { plans: before.filter((x) => x.id !== pid) }, true);
-  toastUndo('Plan removed', () => setDoc(s, { plans: before }, true));
+  toastUndo(was?.queued ? 'Change removed' : 'Plan removed', () => setDoc(s, { plans: before }, true));
+}
+// Change Queue (threads-58): type or dictate a change (no AI), Copy as Prompt bundles them, a build chat clears them.
+function queueAdd(id) {
+  if (S.rec) { try { S.rec.stop(); } catch {} }
+  const s = secById(id), box = $(`#q-text-${id}`), t = String(box?.value || '').trim().replace(/\s+\n/g, '\n').slice(0, 500);
+  if (!s || !t) return toast('Type or say the change first.', true);
+  delete S.qDraft[id];
+  setDoc(s, { plans: [...allPlansOf(s), { id: uid(), text: t, added: nowISO(), for: nextChatTitle(s), from: '', queued: true }] }, true);
+  toast(`Queued for ${s.name}`);
+}
+function queueEdit(id, pid) {
+  const s = secById(id), x = s && queuedOf(s).find((p) => String(p.id) === String(pid)); if (!x) return;
+  openSheet(`<h2>Edit Change</h2><p class="hint" style="margin-top:0">${esc(s.name)} · queued ${esc(ago(x.added))}</p>
+    <textarea class="inp" id="qe-text" rows="5" maxlength="500">${esc(x.text)}</textarea>
+    <div class="foot-a"><button class="act" data-act="plan-done" data-id="${s.id}" data-pid="${esc(x.id)}">${ICON.x}Remove</button><button class="btn" data-act="q-edit-save" data-id="${s.id}" data-pid="${esc(x.id)}" style="margin-left:auto">${ICON.check}Save</button></div>`);
+  setTimeout(() => $('#qe-text')?.focus(), 300);
+}
+function queueEditSave(id, pid) {
+  const s = secById(id), t = String($('#qe-text')?.value || '').trim().slice(0, 500);
+  if (!s) return; if (!t) return toast('Type the change, or tap Remove.', true);
+  closeSheet();
+  setDoc(s, { plans: allPlansOf(s).map((p) => (String(p.id) === String(pid) ? { ...p, text: t } : p)) }, true);
+  toast('Change saved');
+}
+function queueUp(id, pid) {
+  const s = secById(id); if (!s) return;
+  const all = [...allPlansOf(s)], qs = all.filter((p) => p.queued), i = qs.findIndex((p) => String(p.id) === String(pid));
+  if (i <= 0) return;
+  const a = all.indexOf(qs[i - 1]), b = all.indexOf(qs[i]); [all[a], all[b]] = [all[b], all[a]];
+  setDoc(s, { plans: all }, true);
+}
+function queuePrompt(s) {
+  const qs = queuedOf(s), d = normDoc(s), sy = syncOf(s), app = projLink(s, 'live');
+  return [`Changes for ${s.name}${app ? ` (${app.url})` : ''}`,
+    [sy.build ? `Latest build: ${sy.build}.` : '', d.now ? `Where it stands: ${youify(d.now).replace(/([^.!?])$/, '$1.')}` : ''].filter(Boolean).join(' '),
+    '', `Please make ${qs.length === 1 ? 'this change' : `these ${qs.length} changes`}:`, ...qs.map((p, i) => `${i + 1}. ${p.text.replace(/\s*\n\s*/g, ' ')}`),
+    '', 'Keep everything else the same. If one of these is unclear, ask me before guessing.'].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i)).join('\n');
+}
+async function queueCopy(id) {
+  const s = secById(id); if (!s) return;
+  if (!queuedOf(s).length) return toast('Nothing queued yet.', true);
+  try { await navigator.clipboard.writeText(queuePrompt(s)); toast(`Copied ${queuedOf(s).length} change${queuedOf(s).length === 1 ? '' : 's'}. Paste it into any AI`); } catch { toast("Couldn't copy.", true); }
+}
+function queueClear(id) {
+  const s = secById(id); if (!s) return;
+  const before = allPlansOf(s), n = queuedOf(s).length; if (!n) return;
+  setDoc(s, { plans: before.filter((p) => !p.queued) }, true);
+  toastUndo(`Cleared ${n} change${n === 1 ? '' : 's'}`, () => setDoc(s, { plans: before }, true));
 }
 function nudgeKeep(id, k) {
   const s = secById(id);
@@ -2313,12 +2366,13 @@ function micToggle(btn) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (S.rec) { try { S.rec.stop(); } catch {} return; }
   if (!SR) return;
-  const r = new SR(), box = $('#vi-text'), start = box.value ? box.value.trim() + ' ' : '';
+  const r = new SR(), box = $('#' + (btn.dataset.target || 'vi-text')), start = box.value ? box.value.trim() + ' ' : '';
   r.lang = 'en-US'; r.interimResults = true; r.continuous = true;
   r.onresult = (e) => { let txt = ''; for (const res of e.results) txt += res[0].transcript; box.value = start + txt.trim(); box.dispatchEvent(new Event('input')); };
-  r.onend = () => { S.rec = null; btn.classList.remove('on'); btn.querySelector('b').textContent = 'Tap to Talk'; };
-  r.onerror = () => { S.rec = null; btn.classList.remove('on'); btn.querySelector('b').textContent = 'Tap to Talk'; toast("The mic didn't start. Use the keyboard's mic instead.", true); box.focus(); };
-  try { r.start(); S.rec = r; btn.classList.add('on'); btn.querySelector('b').textContent = 'Listening… Tap to Stop'; } catch { toast("The mic didn't start. Use the keyboard's mic instead.", true); box.focus(); }
+  const idle = btn.dataset.idle || 'Tap to Talk';
+  r.onend = () => { S.rec = null; btn.classList.remove('on'); btn.querySelector('b').textContent = idle; };
+  r.onerror = () => { S.rec = null; btn.classList.remove('on'); btn.querySelector('b').textContent = idle; toast("The mic didn't start. Use the keyboard's mic instead.", true); box.focus(); };
+  try { r.start(); S.rec = r; btn.classList.add('on'); btn.querySelector('b').textContent = btn.dataset.target ? 'Stop' : 'Listening… Tap to Stop'; } catch { toast("The mic didn't start. Use the keyboard's mic instead.", true); box.focus(); }
 }
 function saveVoiceIdea() {
   if (S.rec) { try { S.rec.stop(); } catch {} }
@@ -2454,6 +2508,8 @@ function handoffFor(s) {
   if (subs.length) L.push(`Sub-projects (their own docs and build chats): ${subs.map((x) => `${x.name} (claude/${slugOf(x)}-build-log.md)`).join(', ')}.`);
   const pl = plansOf(s);
   if (pl.length) { L.push('Saved plans for this chat (Threads → Plans; ask me which ones we\'re doing):'); pl.forEach((x) => L.push(`- ${x.text}`)); }
+  const qd = queuedOf(s);
+  if (qd.length) { L.push(`Queued changes (Threads → Change Queue). Build all of these unless I say otherwise; once they ship, call threads_clear_queue for ${s.name} with the ids you built (threads_get_context lists them):`); qd.forEach((x, i) => L.push(`${i + 1}. ${x.text.replace(/\s*\n\s*/g, ' ')}`)); }
   if (sy.deployed === false && sy.build) L.push(`First ask me whether ${sy.build} got deployed.`);
   L.push(sy.build ? `There's existing code. Check the build log for the latest build, then clone ${gh ? gh.url : `coloredrain136/${slug}`} through the GitHub connector before writing anything. Never rebuild from memory.` : 'No existing code yet.');
   L.push(`Before anything else, call threads_update_project with current_chat "${title}" and updates_in_chat 0. Count every update I ask for; at about 10, tell me it's time to wrap up.`);
@@ -2819,7 +2875,9 @@ function closePanel() {
 let sortables = [];
 function renderContent() {
   sortables.forEach((s) => s.destroy()); sortables = [];
+  const qa = document.activeElement?.dataset?.qdraft ? { id: document.activeElement.id, a: document.activeElement.selectionStart, b: document.activeElement.selectionEnd } : null;
   renderMain(); renderSide(); renderTabbar();
+  if (qa) { const el = document.getElementById(qa.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(qa.a, qa.b); } catch {} } }
   initSortables();
   if (S.panel) {
     const a = document.activeElement;
@@ -2868,7 +2926,9 @@ function renderMain() {
 
 // ---------- dashboard ----------
 // Cards (threads-27): icon, name, next step, links. Only a Down tag; plans count when there are any.
-const plansOf = (s) => (Array.isArray(docOf(s).plans) ? docOf(s).plans : []);
+const allPlansOf = (s) => (Array.isArray(docOf(s).plans) ? docOf(s).plans : []);
+const plansOf = (s) => allPlansOf(s).filter((p) => !p.queued); // saved-for-later plans
+const queuedOf = (s) => allPlansOf(s).filter((p) => p.queued); // Change Queue (threads-58)
 // ---------- Timeline (threads-36): optional dated milestones per project ----------
 const tlOf = (s) => (Array.isArray(docOf(s).timeline) ? docOf(s).timeline : []);
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -2955,12 +3015,12 @@ function nowPin(id, on) {
 }
 const downChip = (s) => (liveOf(s)?.state === 'down' ? liveChip(s) : '');
 function pcard(s) {
-  const d = normDoc(s), cur = currentChat(s), n = plansOf(s).length;
+  const d = normDoc(s), cur = currentChat(s), n = plansOf(s).length, nq = queuedOf(s).length;
   const links = ARC.map(([k, label]) => { const l = projLink(s, k); return l ? `<a class="li" href="${esc(l.url)}" target="_blank" rel="noopener" data-act="ext" title="${label}" aria-label="${label}">${LINK_ICON[k]}</a>` : ''; }).join('');
   return `<article class="pcard${colorCls(colorOf(s))}" data-act="proj" data-id="${s.id}">
     <div class="pc-h">${gIcon(s)}<b>${esc(s.name)}</b>${downChip(s)}<button class="tierbtn" data-act="tier-menu" data-id="${s.id}" title="Move to another tier">${TIER_NAME[tierOf(s)]}${ICON.chev}</button></div>
     <p class="pc-n">${d.next ? esc(youify(d.next)) : d.now ? esc(youify(d.now)) : '<span class="muted">No next step yet</span>'}</p>${tlChip(s)}
-    ${subChips(s)}<div class="pc-f">${links}<span class="sp"></span>${n ? `<span class="tagx">${n} Plan${n > 1 ? 's' : ''}</span>` : ''}${cur ? `<a class="li" href="${esc(linkFor(cur))}"${linkTarget()} data-act="open" data-await="1" data-id="${cur.id}" title="Open ${esc(cur.name)}" aria-label="Open ${esc(cur.name)}">${ICON.k_chat}</a>` : ''}</div></article>`;
+    ${subChips(s)}<div class="pc-f">${links}<span class="sp"></span>${nq ? `<span class="tagx">${nq} Queued</span>` : ''}${n ? `<span class="tagx">${n} Plan${n > 1 ? 's' : ''}</span>` : ''}${cur ? `<a class="li" href="${esc(linkFor(cur))}"${linkTarget()} data-act="open" data-await="1" data-id="${cur.id}" title="Open ${esc(cur.name)}" aria-label="Open ${esc(cur.name)}">${ICON.k_chat}</a>` : ''}</div></article>`;
 }
 // Sub-projects on a parent's card (threads-32): tap one to open it.
 function subChips(s) {
@@ -3329,7 +3389,7 @@ const CHECKS = [
 ];
 // Project page (threads-30, full redesign): a glass hero tinted with the project's color, one row of main actions
 // (the rest in ⋯), then tiles: Next Step, Plans, Chats, Docs, Links, Health, Builds, Setup. Every tile has a ? that opens the Guide.
-const TILE_I = { aiu: '🤖', time: '🗓️', subs: '🪆', next: '🎯', plans: '📌', chats: '💬', docs: '📄', links: '🔗', health: '🩺', builds: '🧱', setup: '🛠️' };
+const TILE_I = { queue: '📝', aiu: '🤖', time: '🗓️', subs: '🪆', next: '🎯', plans: '📌', chats: '💬', docs: '📄', links: '🔗', health: '🩺', builds: '🧱', setup: '🛠️' };
 // AI Updates (threads-42): what another AI did on a project, written through the connector's threads_write_update.
 const AI_NAME = { claude: 'Claude', muse: 'Muse', gemini: 'Gemini', chatgpt: 'ChatGPT', other: 'Another AI' };
 const aiUpdates = (s) => (Array.isArray(docOf(s).ai_updates) ? docOf(s).ai_updates : []);
@@ -3366,6 +3426,7 @@ async function copyForAI(kind, id) {
       `Where it stands: ${TIER_NAME[tierOf(s)]}${d.status ? ` · ${d.status}` : ''}${sy.build ? ` · latest build ${sy.build}` : ''}`,
       d.now ? `Now: ${d.now}` : '', d.next ? `Next: ${d.next}` : '',
       pl.length ? `Saved plans:\n${pl.map((p) => `- ${p.text || p}`).join('\n')}` : '',
+      queuedOf(s).length ? `Queued changes:\n${queuedOf(s).map((p, i) => `${i + 1}. ${p.text}`).join('\n')}` : '',
       tl.length ? `Dates:\n${tl.map((m) => `- ${m.text}${m.date ? ` (${m.date})` : ''}`).join('\n')}` : '',
       w.length ? `Updates from other AIs not picked up yet:\n${w.map((u) => `- ${AI_NAME[u.ai] || 'AI'}: ${u.done}${u.next ? ` Next: ${u.next}` : ''}`).join('\n')}` : '',
       '', UPDATE_FOOTER(s.name)].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
@@ -3473,6 +3534,7 @@ function projectHTML(s) {
   const planRow = (x) => `<div class="plan one"><button class="ymck" data-act="plan-done" data-id="${s.id}" data-pid="${esc(x.id)}" title="Done or not doing it: remove" aria-label="Remove plan">${ICON.check}</button><button class="plan-l" data-act="plan-view" data-id="${s.id}" data-pid="${esc(x.id)}"><span>${esc(clip(strip(x.text), 90))}</span>${ICON.go}</button></div>`;
   const plans = tile('plans', 'Plans', pl.length ? `<div class="plan-list">${pl.slice(0, 3).map(planRow).join('')}</div>${pl.length > 3 ? `<details class="tile-more" data-det="pj-plans"${S.openDet.has('pj-plans') ? ' open' : ''}><summary>${ICON.chev}${pl.length - 3} More</summary><div class="plan-list">${pl.slice(3).map(planRow).join('')}</div></details>` : ''}`
     : '<p class="muted">Nothing saved for later.</p>', `${pl.length ? `<small class="muted">${pl.length}</small>` : ''}<button class="act" data-act="plan-add" data-id="${s.id}">${ICON.plus}Add</button>`);
+  const queueT = queueTile(s);
   const all = (sy.builds || []).slice().sort((a, b) => (b.n ?? 0) - (a.n ?? 0));
   const bRow = (b) => `<div class="b1"><code>${b.n != null ? `${esc(slugOf(s))}-${b.n}` : '—'}</code><span class="b1-t">${esc(clip(strip(b.summary || '').replace(/^[a-z0-9-]+-\d+\s*[:—-]\s*/i, ''), 80))}</span><small>${esc(fmtDate(b.date))}</small></div>`;
   const builds = tile('builds', 'Builds', all.length ? `<div class="b1s">${all.slice(0, 3).map(bRow).join('')}</div>${all.length > 3 ? `<details class="tile-more" data-det="pj-builds"${S.openDet.has('pj-builds') ? ' open' : ''}><summary>${ICON.chev}All ${all.length} Builds</summary><div class="b1s">${all.slice(3).map(bRow).join('')}</div></details>` : ''}` : '<p class="muted">No builds synced yet.</p>');
@@ -3502,8 +3564,18 @@ function projectHTML(s) {
   const sub = allSubs(s);
   const subsT = sub.length ? tile('subs', 'Sub-projects', `<div class="plist">${sub.map((x) => { const sx = syncOf(x);
     return `<button class="prow${depthOf(x) - depthOf(s) > 1 ? ' sub' : ''}${colorCls(colorOf(x))}" data-act="proj" data-id="${x.id}">${gIcon(x)}<span class="prow-t"><b>${esc(x.name)}</b><span>${esc([TIER_NAME[tierOf(x)], sx.build].filter(Boolean).join(' · '))}</span></span>${downChip(x)}</button>`; }).join('')}</div>`, `<small class="muted">${sub.length}</small>`, ' t-wide') : '';
-  return `<div class="page pj2 pj3${colorCls(colorOf(s))}">${hero}${longBar(s, h)}<div class="tiles">${aiWaiting(s).length ? aiTile(s) : ''}${next}${docsT}${plans}${builds}${subsT}${aiWaiting(s).length ? '' : aiTile(s)}</div>
+  return `<div class="page pj2 pj3${colorCls(colorOf(s))}">${hero}${longBar(s, h)}<div class="tiles">${aiWaiting(s).length ? aiTile(s) : ''}${next}${queueT}${docsT}${plans}${builds}${subsT}${aiWaiting(s).length ? '' : aiTile(s)}</div>
     <div class="pfolds">${timeF}${chatsF}${linksF}${healthF}${setupF}</div></div>`;
+}
+function queueTile(s) {
+  const qs = queuedOf(s), SR = window.SpeechRecognition || window.webkitSpeechRecognition, used = docOf(s).queue_used, id = s.id;
+  const row = (x, i) => `<div class="plan one q-row"><span class="q-n">${i + 1}</span><button class="plan-l" data-act="q-edit" data-id="${id}" data-pid="${esc(x.id)}" title="Edit"><span>${esc(clip(strip(x.text), 90))}</span></button>${i ? `<button class="q-up" data-act="q-up" data-id="${id}" data-pid="${esc(x.id)}" aria-label="Move up" title="Move up">↑</button>` : ''}<button class="ymck" data-act="plan-done" data-id="${id}" data-pid="${esc(x.id)}" title="Remove" aria-label="Remove change">${ICON.x}</button></div>`;
+  const body = `<div class="q-add"><textarea class="inp q-box" id="q-text-${id}" data-qdraft="${id}" rows="2" maxlength="500" placeholder="${SR ? 'Type or tap the mic: ' : ''}a change for the next build…">${esc(S.qDraft[id] || '')}</textarea>
+    <div class="q-btns">${SR ? `<button class="act q-mic mic-btn" data-act="mic" data-target="q-text-${id}" data-idle="Mic" aria-label="Dictate a change"><span class="mic-dot"></span><b>Mic</b></button>` : ''}<button class="act pri" data-act="q-add" data-id="${id}">${ICON.plus}Queue It</button></div></div>
+    ${qs.length ? `<div class="plan-list q-list">${qs.map(row).join('')}</div>
+    <div class="foot-a q-foot"><button class="act" data-act="q-clear" data-id="${id}">Clear Queue</button><button class="act pri" data-act="q-copy" data-id="${id}" style="margin-left:auto">${ICON.copy}Copy as Prompt</button></div>`
+      : `<p class="muted small">${used?.at ? `Last batch of ${used.n} used${used.build ? ` in ${esc(used.build)}` : ''} ${esc(ago(used.at))}.` : 'Nothing queued. Changes stay here until a build chat uses them.'}</p>`}`;
+  return tile('queue', 'Change Queue', body, qs.length ? `<small class="muted">${qs.length}</small>` : '', ' t-wide');
 }
 function openPlanView(id, pid) {
   const s = secById(id), x = s && plansOf(s).find((p) => String(p.id) === String(pid)); if (!x) return;
@@ -5082,6 +5154,12 @@ const A = {
   'plan-add': (el) => openPlanAdd(el.dataset.id),
   'plan-save': (el) => savePlanLocal(el.dataset.id),
   'plan-done': (el) => { closeSheet(); planDone(el.dataset.id, el.dataset.pid); },
+  'q-add': (el) => queueAdd(el.dataset.id),
+  'q-edit': (el) => queueEdit(el.dataset.id, el.dataset.pid),
+  'q-edit-save': (el) => queueEditSave(el.dataset.id, el.dataset.pid),
+  'q-up': (el) => queueUp(el.dataset.id, el.dataset.pid),
+  'q-copy': (el) => queueCopy(el.dataset.id),
+  'q-clear': (el) => queueClear(el.dataset.id),
   'plan-view': (el) => openPlanView(el.dataset.id, el.dataset.pid),
   'aiu-pick': (el) => aiPick(el.dataset.id, el.dataset.uid),
   'ai-copy': (el) => { if (el.closest('.sheet, #sheet')) closeSheet(); copyForAI(el.dataset.k === 'sector' ? 'sector' : 'project', el.dataset.id); },
@@ -5257,6 +5335,7 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('submit', (ev) => { if (ev.target.id === 'login-form') login(ev); });
 document.addEventListener('input', (ev) => {
   const t = ev.target;
+  if (t.dataset && t.dataset.qdraft) { S.qDraft[t.dataset.qdraft] = t.value; return; } // Change Queue draft survives re-renders (threads-58)
   if (t.classList.contains('filter-inp')) {
     const was = !!S.filter;
     S.filter = t.value.trim();

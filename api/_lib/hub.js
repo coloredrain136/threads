@@ -44,10 +44,10 @@ export async function getContext({ sector, project } = {}) {
     if (!s) return { error: `No project called "${project}". Projects: ${ps.map((x) => x.name).join(', ')}` };
     const d = docOf(s), sec = list.find((x) => x.id === sectorIdOf(d)) || list[0], slug = slugOf(s);
     const docs = await q(db().from('threads_docs').select('path,kind').eq('project', slug));
-    return { project: { ...brief(s), build: d.sync?.build || null, deployed: d.sync?.deployed ?? null, plans: (d.plans || []).map((p) => p.text), timeline: d.timeline || [],
+    return { project: { ...brief(s), build: d.sync?.build || null, deployed: d.sync?.deployed ?? null, plans: (d.plans || []).filter((p) => !p.queued).map((p) => p.text), queued_changes: (d.plans || []).filter((p) => p.queued).map((p) => ({ id: p.id, text: p.text })), timeline: d.timeline || [],
         links: d.links || [], docs: docs.map((x) => ({ path: x.path, kind: x.kind })) },
       ai_updates_waiting: waiting(s), sector: { id: sec.id, name: sec.name, rules: sec.rules }, sector_context: await docText(sec.context_doc),
-      note: 'Read sector_context first. If ai_updates_waiting has anything, pick it up before new work. Builds projects: also read claude/builds-playbook.md and the project docs listed.' };
+      note: 'Read sector_context first. If ai_updates_waiting has anything, pick it up before new work. queued_changes are changes Joe queued for the next build: in a build chat, build them unless he says otherwise, then call threads_clear_queue with the ids you built. Builds projects: also read claude/builds-playbook.md and the project docs listed.' };
   }
   const sec = findSector(list, sector);
   if (!sec) return { error: `No sector called "${sector}". Sectors: ${list.map((x) => x.name).join(', ')}` };
