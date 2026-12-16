@@ -6,13 +6,26 @@ import crypto from 'node:crypto';
 import { send, body, safeEqual } from './_lib/auth.js';
 import { db, q } from './_lib/db.js';
 import { ideaTitle } from './_lib/idea.js';
+import { queueChange, buildingNames } from './_lib/apply.js';
+// threads-61: the "Queue a Change" shortcut uses the same key:
+//   GET  /api/idea?projects=1 → {projects: [Building project names, newest build first]}
+//   POST /api/idea {text, project} → a queued change on that project (Change Queue), answers {ok, say}
 
 export default async function handler(req, res) {
   try {
     const key = process.env.THREADS_IDEA_KEY || '', got = String(req.headers['x-threads-idea-key'] || '');
     if (key.length < 20 || !got || !safeEqual(got, key)) return send(res, 404, { error: 'Not found.' });
+    if (req.method === 'GET' && (req.query?.projects || /[?&]projects=/.test(req.url || ''))) return send(res, 200, { projects: await buildingNames() });
     if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' });
-    const b = body(req), text = String(b.text ?? b.idea ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 4000);
+    const b0 = body(req);
+    if (b0.project) {
+      const t = String(b0.text ?? '').replace(/\s+\n/g, '\n').trim();
+      if (!t) return send(res, 400, { error: 'Say the change first.', say: "I didn't catch a change. Nothing was queued." });
+      const r = await queueChange({ project: b0.project, text: t });
+      if (r.error) return send(res, 404, { error: r.error, say: `Threads couldn't find ${String(b0.project).slice(0, 40)}. Nothing was queued.` });
+      return send(res, 200, { ok: true, project: r.project, queued: r.queued, say: `Queued for ${r.project}. ${r.queued} in the queue.` });
+    }
+    const b = b0, text = String(b.text ?? b.idea ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 4000);
     if (!text) return send(res, 400, { error: 'Say the idea first.', say: "I didn't catch an idea. Nothing was saved." });
     const secs = await q(db().from('threads_sections').select('id,doc,is_inbox,parent_id'));
     const ideas = secs.find((s) => s.doc?.system === 'ideas') || secs.find((s) => s.is_inbox);

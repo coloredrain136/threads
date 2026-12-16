@@ -311,6 +311,27 @@ export async function savePlan({ project, text, for_chat, chat_link } = {}) {
   return { ok: true, project: s.name, saved: plan.text, for: plan.for, plans: plans.length };
 }
 
+// Change Queue (threads-61): the "Queue a Change" shortcut adds one queued change (no AI).
+export async function queueChange({ project, text } = {}) {
+  const t = str(text, 500);
+  if (!project || !t) throw bad('project and text are required.');
+  const { sections } = await loadAll();
+  const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s));
+  const s = findProject(projects, project);
+  if (!s) return { error: `No project called "${project}".` };
+  const d = { ...docOf(s) }, plans = Array.isArray(d.plans) ? [...d.plans] : [];
+  plans.push({ id: uid(), text: t, added: nowISO(), for: nextChatName(s), from: '', queued: true });
+  d.plans = plans; d.updated_at = nowISO();
+  await q(db().from(T.sections).update({ doc: cleanDoc(d) }).eq('id', s.id));
+  return { ok: true, project: s.name, queued: plans.filter((p) => p.queued).length };
+}
+// Building projects, most recently built first (the shortcut's project list).
+export async function buildingNames() {
+  const { sections } = await loadAll();
+  return sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s) && normTier(s.status) === 'building')
+    .sort((a, b) => String(docOf(b).sync?.build_at || docOf(b).updated_at || '').localeCompare(String(docOf(a).sync?.build_at || docOf(a).updated_at || ''))).map((s) => s.name);
+}
+
 // Change Queue (threads-58): a build chat that built the queued changes clears them (all, or the ids it built).
 export async function clearQueue({ project, ids, build } = {}) {
   if (!project) throw bad('project is required.');

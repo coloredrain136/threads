@@ -934,7 +934,11 @@ html[data-duo] .act{height:36px}
 .pj-dtiles + .tile-more,.pj-dtiles + .small{margin-top:10px}
 .q-add{display:flex;flex-direction:column;gap:8px}.q-box{min-height:64px;resize:vertical;font-size:16px}
 .q-btns{display:flex;gap:8px;justify-content:flex-end}.q-btns .q-mic{width:auto;margin:0;padding:8px 14px;font-size:14px;border-radius:999px}
-.q-list{margin-top:8px}.q-n{flex:none;width:20px;text-align:center;font-size:12px;font-weight:700;color:var(--muted)}
+.q-list{margin-top:8px}.q-btns .q-cam{padding:8px 12px;border-radius:999px;font-size:14px}
+.qp-n{flex:none;font-style:normal;font-size:12px;color:var(--muted);margin-left:6px}
+.qp-row{display:flex;flex-direction:column;gap:8px;margin-top:10px}.qp-list{display:flex;flex-wrap:wrap;gap:8px}
+.qp-th{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}.qp-th img{width:100%;height:100%;object-fit:cover}
+.qp-th button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center}.qp-th button svg{width:11px;height:11px}.q-n{flex:none;width:20px;text-align:center;font-size:12px;font-weight:700;color:var(--muted)}
 .q-up{flex:none;width:28px;height:28px;border-radius:999px;color:var(--muted);font-size:15px}.q-foot{margin-top:8px}
 .plan.one{align-items:center;padding:6px 0}.plan.one .ymck{margin-top:0}
 .plan-l{flex:1;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;color:var(--ink);font-size:14px;padding:2px 0}
@@ -1245,7 +1249,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-60'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-61'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1592,6 +1596,7 @@ async function load() {
       stray.forEach((c) => { c.section_id = sec.id; c.suggest = null; });
       push([{ op: 'patch', table: 'chats', rows: stray.map((c) => ({ id: c.id, section_id: sec.id, suggest: null })) }]);
     }
+    if (!S.qpPruned) { S.qpPruned = 1; setTimeout(qpPrune, 4000); } // threads-61: drop screenshots of changes that are long gone
     saveCache();
     if (j.version && j.version !== APP_VERSION) showUpdate();
     const t = S.settings.theme?.preset;
@@ -2184,21 +2189,86 @@ function planDone(id, pid) {
   setDoc(s, { plans: before.filter((x) => x.id !== pid) }, true);
   toastUndo(was?.queued ? 'Change removed' : 'Plan removed', () => setDoc(s, { plans: before }, true));
 }
+// Change Queue screenshots (threads-61): kept on this device in IndexedDB (key = queued change id → [{name, blob}]).
+// Shrunk to 1600px JPEGs. Shared with the prompt through the iOS share sheet; a clipboard can't hold text + pictures.
+const QPIC = { db: null };
+function qpDB() {
+  if (QPIC.db) return QPIC.db;
+  QPIC.db = new Promise((ok, no) => { try { const r = indexedDB.open('threads-queue', 1); r.onupgradeneeded = () => r.result.createObjectStore('pics'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+  return QPIC.db;
+}
+async function qpGet(id) { try { const d = await qpDB(); return await new Promise((ok) => { const r = d.transaction('pics').objectStore('pics').get(id); r.onsuccess = () => ok(r.result?.pics || []); r.onerror = () => ok([]); }); } catch { return []; } }
+async function qpSet(id, pics) { const d = await qpDB(); await new Promise((ok, no) => { const t = d.transaction('pics', 'readwrite'); pics.length ? t.objectStore('pics').put({ pics, at: Date.now() }, id) : t.objectStore('pics').delete(id); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+async function qpAllKeys() { try { const d = await qpDB(); return await new Promise((ok) => { const r = d.transaction('pics').objectStore('pics').getAllKeys(); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); }); } catch { return []; } }
+// Photos for changes that are gone (built, cleared, removed) are dropped a day later, so Undo still gets them back.
+async function qpPrune() {
+  const live = new Set(projects().flatMap((s) => queuedOf(s).map((p) => p.id)));
+  try { const d = await qpDB(); const keys = await qpAllKeys();
+    for (const k of keys) if (!live.has(k) && !String(k).startsWith('draft-')) { const r = await new Promise((ok) => { const g = d.transaction('pics').objectStore('pics').get(k); g.onsuccess = () => ok(g.result); g.onerror = () => ok(null); }); if (!r || Date.now() - (r.at || 0) > 864e5) await qpSet(k, []); } } catch {}
+}
+async function qpShrink(file) {
+  try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((ok) => c.toBlob((b) => ok(b || file), 'image/jpeg', 0.85));
+  } catch { return file; }
+}
+S.qpCount = {}; // change id → photo count, for the rows
+async function qpRefresh(s) { const ids = [...queuedOf(s).map((p) => p.id), `draft-${s.id}`]; let changed = false;
+  for (const id of ids) { const n = (await qpGet(id)).length; if ((S.qpCount[id] || 0) !== n) { S.qpCount[id] = n; changed = true; } }
+  if (changed && S.route === 'project' && S.pid === s.id) renderContent(); }
+function qpPick(key, sid) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+  inp.onchange = async () => {
+    const files = [...(inp.files || [])].slice(0, 6); if (!files.length) return;
+    const have = await qpGet(key), add = [];
+    for (const f of files) add.push({ name: f.name || 'screenshot.jpg', blob: await qpShrink(f) });
+    const all = [...have, ...add].slice(0, 8);
+    try { await qpSet(key, all); } catch { return toast("Couldn't save the screenshots on this device.", true); }
+    S.qpCount[key] = all.length; toast(`${add.length} screenshot${add.length === 1 ? '' : 's'} added`);
+    if ($('#qe-pics')) qpThumbs(key); renderContent();
+  };
+  inp.click();
+}
+async function qpThumbs(key) {
+  const box = $('#qe-pics'); if (!box) return;
+  const pics = await qpGet(key);
+  box.innerHTML = pics.map((p, i) => `<span class="qp-th"><img src="${URL.createObjectURL(p.blob)}" alt=""><button data-act="qp-del" data-key="${esc(key)}" data-i="${i}" aria-label="Remove screenshot">${ICON.x}</button></span>`).join('') || '<small class="muted">No screenshots yet.</small>';
+}
+async function qpDel(key, i) { const pics = await qpGet(key); pics.splice(+i, 1); await qpSet(key, pics); S.qpCount[key] = pics.length; qpThumbs(key); renderContent(); }
+async function queueShare(id) {
+  const s = secById(id); if (!s) return;
+  const qs = queuedOf(s); if (!qs.length) return toast('Nothing queued yet.', true);
+  const files = [];
+  for (const [i, p] of qs.entries()) (await qpGet(p.id)).forEach((x, j) => files.push(new File([x.blob], `change-${i + 1}-${j + 1}.jpg`, { type: x.blob.type || 'image/jpeg' })));
+  const text = queuePrompt(s, files.length);
+  const data = files.length ? { text, files } : { text };
+  if (!navigator.share || (files.length && navigator.canShare && !navigator.canShare(data))) {
+    try { await navigator.clipboard.writeText(text); } catch {}
+    return toast(files.length ? "This browser can't share pictures. Prompt copied; attach the screenshots yourself." : 'Prompt copied.');
+  }
+  try { await navigator.share(data); } catch (e) { if (e?.name !== 'AbortError') toast("Couldn't open the share sheet.", true); }
+}
+
 // Change Queue (threads-58): type or dictate a change (no AI), Copy as Prompt bundles them, a build chat clears them.
 function queueAdd(id) {
   if (S.rec) { try { S.rec.stop(); } catch {} }
   const s = secById(id), box = $(`#q-text-${id}`), t = String(box?.value || '').trim().replace(/\s+\n/g, '\n').slice(0, 500);
   if (!s || !t) return toast('Type or say the change first.', true);
   delete S.qDraft[id];
-  setDoc(s, { plans: [...allPlansOf(s), { id: uid(), text: t, added: nowISO(), for: nextChatTitle(s), from: '', queued: true }] }, true);
+  const nid = uid();
+  qpGet(`draft-${id}`).then(async (pics) => { if (pics.length) { await qpSet(nid, pics); await qpSet(`draft-${id}`, []); S.qpCount[nid] = pics.length; S.qpCount[`draft-${id}`] = 0; renderContent(); } });
+  setDoc(s, { plans: [...allPlansOf(s), { id: nid, text: t, added: nowISO(), for: nextChatTitle(s), from: '', queued: true }] }, true);
   toast(`Queued for ${s.name}`);
 }
 function queueEdit(id, pid) {
   const s = secById(id), x = s && queuedOf(s).find((p) => String(p.id) === String(pid)); if (!x) return;
   openSheet(`<h2>Edit Change</h2><p class="hint" style="margin-top:0">${esc(s.name)} · queued ${esc(ago(x.added))}</p>
     <textarea class="inp" id="qe-text" rows="5" maxlength="500">${esc(x.text)}</textarea>
+    <div class="qp-row"><div id="qe-pics" class="qp-list"></div><button class="act" data-act="qp-add" data-key="${esc(x.id)}">📷 Add Screenshots</button></div>
     <div class="foot-a"><button class="act" data-act="plan-done" data-id="${s.id}" data-pid="${esc(x.id)}">${ICON.x}Remove</button><button class="btn" data-act="q-edit-save" data-id="${s.id}" data-pid="${esc(x.id)}" style="margin-left:auto">${ICON.check}Save</button></div>`);
-  setTimeout(() => $('#qe-text')?.focus(), 300);
+  qpThumbs(x.id);
 }
 function queueEditSave(id, pid) {
   const s = secById(id), t = String($('#qe-text')?.value || '').trim().slice(0, 500);
@@ -2214,11 +2284,12 @@ function queueUp(id, pid) {
   const a = all.indexOf(qs[i - 1]), b = all.indexOf(qs[i]); [all[a], all[b]] = [all[b], all[a]];
   setDoc(s, { plans: all }, true);
 }
-function queuePrompt(s) {
+function queuePrompt(s, nPics = 0) {
   const qs = queuedOf(s), d = normDoc(s), sy = syncOf(s), app = projLink(s, 'live');
+  const picNote = (p, i) => { const n = S.qpCount[p.id] || 0; return nPics && n ? ` (screenshot${n === 1 ? '' : 's'}: ${Array.from({ length: n }, (_, j) => `change-${i + 1}-${j + 1}.jpg`).join(', ')})` : ''; };
   return [`Changes for ${s.name}${app ? ` (${app.url})` : ''}`,
     [sy.build ? `Latest build: ${sy.build}.` : '', d.now ? `Where it stands: ${youify(d.now).replace(/([^.!?])$/, '$1.')}` : ''].filter(Boolean).join(' '),
-    '', `Please make ${qs.length === 1 ? 'this change' : `these ${qs.length} changes`}:`, ...qs.map((p, i) => `${i + 1}. ${p.text.replace(/\s*\n\s*/g, ' ')}`),
+    '', `Please make ${qs.length === 1 ? 'this change' : `these ${qs.length} changes`}:`, ...qs.map((p, i) => `${i + 1}. ${p.text.replace(/\s*\n\s*/g, ' ')}${picNote(p, i)}`),
     '', 'Keep everything else the same. If one of these is unclear, ask me before guessing.'].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i)).join('\n');
 }
 async function queueCopy(id) {
@@ -3583,12 +3654,14 @@ function projectHTML(s) {
 }
 function queueTile(s) {
   const qs = queuedOf(s), SR = window.SpeechRecognition || window.webkitSpeechRecognition, used = docOf(s).queue_used, id = s.id;
-  const row = (x, i) => `<div class="plan one q-row"><span class="q-n">${i + 1}</span><button class="plan-l" data-act="q-edit" data-id="${id}" data-pid="${esc(x.id)}" title="Edit"><span>${esc(clip(strip(x.text), 90))}</span></button>${i ? `<button class="q-up" data-act="q-up" data-id="${id}" data-pid="${esc(x.id)}" aria-label="Move up" title="Move up">↑</button>` : ''}<button class="ymck" data-act="plan-done" data-id="${id}" data-pid="${esc(x.id)}" title="Remove" aria-label="Remove change">${ICON.x}</button></div>`;
+  const row = (x, i) => `<div class="plan one q-row"><span class="q-n">${i + 1}</span><button class="plan-l" data-act="q-edit" data-id="${id}" data-pid="${esc(x.id)}" title="Edit"><span>${esc(clip(strip(x.text), 90))}</span>${S.qpCount[x.id] ? `<i class="qp-n">📷 ${S.qpCount[x.id]}</i>` : ''}</button>${i ? `<button class="q-up" data-act="q-up" data-id="${id}" data-pid="${esc(x.id)}" aria-label="Move up" title="Move up">↑</button>` : ''}<button class="ymck" data-act="plan-done" data-id="${id}" data-pid="${esc(x.id)}" title="Remove" aria-label="Remove change">${ICON.x}</button></div>`;
   const body = `<div class="q-add"><textarea class="inp q-box" id="q-text-${id}" data-qdraft="${id}" rows="2" maxlength="500" placeholder="${SR ? 'Type or tap the mic: ' : ''}a change for the next build…">${esc(S.qDraft[id] || '')}</textarea>
-    <div class="q-btns">${SR ? `<button class="act q-mic mic-btn" data-act="mic" data-target="q-text-${id}" data-idle="Mic" aria-label="Dictate a change"><span class="mic-dot"></span><b>Mic</b></button>` : ''}<button class="act pri" data-act="q-add" data-id="${id}">${ICON.plus}Queue It</button></div></div>
+    <div class="q-btns"><button class="act q-cam" data-act="qp-add" data-key="draft-${id}" aria-label="Add screenshots">📷${S.qpCount[`draft-${id}`] ? ` ${S.qpCount[`draft-${id}`]}` : ''}</button>${SR ? `<button class="act q-mic mic-btn" data-act="mic" data-target="q-text-${id}" data-idle="Mic" aria-label="Dictate a change"><span class="mic-dot"></span><b>Mic</b></button>` : ''}<button class="act pri" data-act="q-add" data-id="${id}">${ICON.plus}Queue It</button></div></div>
     ${qs.length ? `<div class="plan-list q-list">${qs.map(row).join('')}</div>
-    <div class="foot-a q-foot"><button class="act" data-act="q-clear" data-id="${id}">Clear Queue</button><button class="act pri" data-act="q-copy" data-id="${id}" style="margin-left:auto">${ICON.copy}Copy as Prompt</button></div>`
+    <div class="foot-a q-foot"><button class="act" data-act="q-clear" data-id="${id}">Clear Queue</button><button class="act" data-act="q-copy" data-id="${id}" style="margin-left:auto">${ICON.copy}Copy as Prompt</button>${navigator.share ? `<button class="act pri" data-act="q-share" data-id="${id}">${ICON.go}Share${qs.some((p) => S.qpCount[p.id]) ? ' with Screenshots' : ''}</button>` : ''}</div>
+    ${qs.some((p) => S.qpCount[p.id]) ? '<p class="muted small">Screenshots stay on this device. Share sends them with the prompt (pick Claude in the share sheet).</p>' : ''}`
       : `<p class="muted small">${used?.at ? `Last batch of ${used.n} used${used.build ? ` in ${esc(used.build)}` : ''} ${esc(ago(used.at))}.` : 'Nothing queued. Changes stay here until a build chat uses them.'}</p>`}`;
+  if (!S.qpSeen?.[id]) { (S.qpSeen ||= {})[id] = 1; setTimeout(() => qpRefresh(s), 0); }
   return tile('queue', 'Change Queue', body, qs.length ? `<small class="muted">${qs.length}</small>` : '', ' t-wide');
 }
 function openPlanView(id, pid) {
@@ -5177,6 +5250,9 @@ const A = {
   'q-up': (el) => queueUp(el.dataset.id, el.dataset.pid),
   'q-copy': (el) => queueCopy(el.dataset.id),
   'q-clear': (el) => queueClear(el.dataset.id),
+  'q-share': (el) => queueShare(el.dataset.id),
+  'qp-add': (el) => qpPick(el.dataset.key),
+  'qp-del': (el) => qpDel(el.dataset.key, el.dataset.i),
   'plan-view': (el) => openPlanView(el.dataset.id, el.dataset.pid),
   'aiu-pick': (el) => aiPick(el.dataset.id, el.dataset.uid),
   'ai-copy': (el) => { if (el.closest('.sheet, #sheet')) closeSheet(); copyForAI(el.dataset.k === 'sector' ? 'sector' : 'project', el.dataset.id); },
