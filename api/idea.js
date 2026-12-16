@@ -22,7 +22,8 @@ export default async function handler(req, res) {
       const t = String(b0.text ?? '').replace(/\s+\n/g, '\n').trim();
       if (!t) return send(res, 400, { error: 'Say the change first.', say: "I didn't catch a change. Nothing was queued." });
       const r = await queueChange({ project: b0.project, text: t });
-      if (r.error) return send(res, 404, { error: r.error, say: `Threads couldn't find ${String(b0.project).slice(0, 40)}. Nothing was queued.` });
+      // threads-64: a miss answers 200 with ok:false and the project list, so the shortcut can show Choose from List and send again.
+      if (r.error) return send(res, 200, { ok: false, error: r.error, projects: await buildingNames(), say: `I couldn't match "${String(b0.project).slice(0, 40)}" to a project. Pick it from the list.` });
       return send(res, 200, { ok: true, project: r.project, queued: r.queued, say: `Queued for ${r.project}. ${r.queued} in the queue.` });
     }
     const b = b0, text = String(b.text ?? b.idea ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 4000);

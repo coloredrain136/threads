@@ -311,13 +311,36 @@ export async function savePlan({ project, text, for_chat, chat_link } = {}) {
   return { ok: true, project: s.name, saved: plan.text, for: plan.for, plans: plans.length };
 }
 
-// Change Queue (threads-61): the "Queue a Change" shortcut adds one queued change (no AI).
+// Change Queue (threads-61): the "Build Change" shortcut adds one queued change (no AI).
+// threads-64: the project name comes from dictation now, so match it loosely ("high roll" → Highroll, "thread" → Threads).
+const normName = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+function editDist(a, b) {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { let prev = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } }
+  return d[b.length];
+}
+export function matchSpoken(projects, said) {
+  const w = normName(said); if (!w) return null;
+  const names = (s) => [s.name, slugOf(s), ...(docOf(s).aliases || [])].map(normName).filter(Boolean);
+  const live = projects.filter((s) => normTier(s.status) !== 'archived');
+  const building = (s) => normTier(s.status) === 'building' ? 0 : 1;
+  let best = null;
+  for (const s of live) for (const n of names(s)) {
+    let score = n === w ? 0 : (w.length >= 4 && (n.startsWith(w) || w.startsWith(n)) ? 1 : null);
+    if (score === null) { const d = editDist(n, w); if (d <= Math.max(1, Math.floor(Math.max(n.length, w.length) / 4))) score = 1 + d; }
+    if (score === null) continue;
+    const rank = score * 2 + building(s);
+    if (!best || rank < best.rank) best = { s, rank };
+  }
+  return best ? best.s : null;
+}
 export async function queueChange({ project, text } = {}) {
   const t = str(text, 500);
   if (!project || !t) throw bad('project and text are required.');
   const { sections } = await loadAll();
   const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s));
-  const s = findProject(projects, project);
+  const s = findProject(projects, project) || matchSpoken(projects, project);
   if (!s) return { error: `No project called "${project}".` };
   const d = { ...docOf(s) }, plans = Array.isArray(d.plans) ? [...d.plans] : [];
   plans.push({ id: uid(), text: t, added: nowISO(), for: nextChatName(s), from: '', queued: true });
