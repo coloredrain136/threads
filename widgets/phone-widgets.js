@@ -1,27 +1,29 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: deep-blue; icon-glyph: magic;
-// Phone Widgets (phone-setup-57) · Scriptable
+// Phone Widgets (phone-setup-58) · Scriptable
 // One script for the new Phone Studio widgets. Set the widget's Parameter to one of:
 //   inc      INC Day          (everything on your INC calendar today, on-sites as one card + time left from Glance's "Working")
 //   hd       HD Shifts        (Glance: "Home Depot Shift" events, estimated breaks, next HD payday)
 //   liftoff  Liftoff Schedule (Glance: events starting with "Liftoff")
-//   due      Due Soon         (Pocket: bills + subscription charges in the next 14 days)
-//   spend    Left to Spend    (Pocket: money left after bills still to pay, days to payday)
+//   due      Due Soon         (Ledger through the brain: bills + subscription charges in the next 14 days)
+//   spend    Left to Spend    (Ledger through the brain: Safe to Spend, Spending, Left Till Payday)
 //   people   Irina & Jeremiah (Irina from Nova through Glance, Jeremiah from his shared Apple Calendar)
 //   jeremiah Jeremiah's Day   (his shared Apple Calendar)
 //   irina    Irina's Day      (her Nova schedule, through Glance's widget feed; needs glance-10)
 //   next     Up Next          (lock screen: your next Glance event, then what's after it)
-//   remember Remember This    (Next Up: every open item from remember-this.zerogee.dev + today's calendar heads-up)
+//   remember Remember This    (Next Up: every open Remember This item + brain rows + today's calendar heads-up)
 //   said     Said at Work     (only the Home Depot items from Remember This)
 //   onsite   INC On-Sites     (your INC Outlook calendar, read on the phone only: on-sites, office time, day off)
 // Works at small, medium and large. Every code also works on the lock screen (rectangle, circle, inline). Run it in the Scriptable app for previews and settings.
 // phone-setup-35: on the Today View add " tv" (e.g. "due tv", "irina tv") so it sizes for the Today View's bigger boxes.
-// Uses the same keychain keys as pocket.js (glance_widget_key, pocket_key), so no new setup if Pocket works.
-// Remember This uses its own key (remember_this_key): run the script → Set Remember This Key.
+// phone-setup-58 (Joe, Dec 21: "everything should come from the brain"): every feed comes from zerogee.dev/api/widget with one
+//   key, BRAIN_WIDGET_KEY (keychain brain_widget_key, the same one Brain.js uses). Calendar = s=calendar (Glance through the
+//   brain), money = s=money (Ledger), Remember This = s=remember, Mark Done = POST ?do=done. Pocket isn't used anymore.
+//   Only Jeremiah's calendar and the INC calendar are read on the phone (they never leave it).
 // INC On-Sites: run the script → Pick INC Calendar once (saved as inc_cal). Nothing from that calendar leaves the phone.
 
-const VERSION = 'phone-setup-57';
+const VERSION = 'phone-setup-58';
 // phone-setup-57 (Joe, Dec 7): INC Day shows one "Morning Huddle" (his calendar has "Daily - Company Huddle" and
 //   "Meeting: Morning Huddle" at the same time). On-Sites after 5 PM (and on weekends) shows the next workday's on-sites
 //   (Friday night / Saturday / Sunday → Monday's), no more "Day Off" card.
@@ -40,12 +42,13 @@ const warn = (e, s) => (e && e.overlap ? '⚠️ ' : '') + s;
 const OVERLAP_RED = new Color('#ff453a');
 const OVERLAP_BORDER = 1.5;
 function flag(stack, e) { if (e && e.overlap) { stack.borderColor = OVERLAP_RED; stack.borderWidth = OVERLAP_BORDER; } return stack; }
-// phone-setup-47: lock screen "spend" shows Left Till Payday (same math as Pocket's Money widget: budget minus spent since payday).
-const WEEK_BUDGET = 275; // keep in sync with Pocket.js WEEK_BUDGET
-const GLANCE_URL = 'https://glance-liart-five.vercel.app';
-const POCKET_URL = 'https://pocket-eight-psi.vercel.app';
-const REMEMBER_URL = 'https://remember-this.zerogee.dev';
-const GLANCE_APP = GLANCE_URL; // where schedule widgets open on tap
+// phone-setup-47: lock screen "spend" shows Left Till Payday (phone-setup-58: Ledger's own number, through the brain).
+// phone-setup-58: Left Till Payday comes straight from Ledger (week.left / week.over), so there's no budget number here anymore.
+const BRAIN = 'https://zerogee.dev';
+const BRAIN_KEY = 'brain_widget_key'; // shared with Brain.js (Scriptable's keychain is shared between scripts)
+const GLANCE_APP = 'https://glance.zerogee.dev'; // where schedule widgets open on tap
+const REMEMBER_URL = 'https://north.zerogee.dev/?tab=reminders'; // Remember This's page lives in North now (remember-this-8)
+const LEDGER_URL = 'https://ledger.zerogee.dev';
 
 const MATCH = {
   inc: (t) => /^working$/i.test(t.trim()),
@@ -103,18 +106,20 @@ function listPlan(size, extra) {
 // ---------- data ----------
 const fm = FileManager.local();
 function cachePath(name) { return fm.joinPath(fm.documentsDirectory(), 'phone-widgets-' + name + '.json'); }
-const FEED_LABEL = { glance: 'Glance', pocket: 'Pocket', remember: 'Remember This', 'remember-hd': 'Remember This' };
-async function feed(name, url, header, keyName) {
+const FEED_LABEL = { glance: 'Your Calendar', money: 'Ledger', remember: 'Remember This', 'remember-hd': 'Remember This' };
+// phone-setup-58: one feed, the brain. The brain answers ok:false (with a message) when it can't reach an app it reads for us.
+async function feed(name, query) {
   const label = FEED_LABEL[name] || name;
-  const key = Keychain.contains(keyName) ? Keychain.get(keyName) : '';
-  if (!key) return { error: 'Run Phone Widgets in Scriptable to add your ' + label + ' key.' };
+  const key = Keychain.contains(BRAIN_KEY) ? Keychain.get(BRAIN_KEY) : '';
+  if (!key) return { error: 'Run Phone Widgets in Scriptable → Set Brain Key.' };
   try {
-    const r = new Request(url);
-    r.headers = { [header]: key };
+    const r = new Request(BRAIN + '/api/widget?' + query);
+    r.headers = { 'x-brain-key': key };
     r.timeoutInterval = 12;
     const j = await r.loadJSON();
-    if (r.response && r.response.statusCode === 401) return { error: 'Wrong ' + label + ' key. Run the script → Settings.' };
+    if (r.response && r.response.statusCode === 401) return { error: 'Brain key didn\'t work. Run the script → Set Brain Key.' };
     if (!j || j.error) throw new Error((j && (j.message || j.error)) || 'bad answer');
+    if (j.ok === false) { const e = new Error(j.message || 'Can\'t reach ' + label + ' right now.'); e.brain = true; throw e; }
     fm.writeString(cachePath(name), JSON.stringify({ at: Date.now(), j }));
     return { j };
   } catch (e) {
@@ -122,12 +127,12 @@ async function feed(name, url, header, keyName) {
       const c = JSON.parse(fm.readString(cachePath(name)));
       return { j: c.j, offline: 'Offline · from ' + dur(Date.now() - c.at) + ' ago' };
     }
-    return { error: 'Can\'t reach ' + label + ' right now.' };
+    return { error: e.brain ? e.message : 'Can\'t reach ' + label + ' right now.' };
   }
 }
-const glance = () => feed('glance', GLANCE_URL + '/api/widget', 'x-glance-widget-key', 'glance_widget_key');
-const pocket = () => feed('pocket', POCKET_URL + '/api/widget', 'x-pocket-key', 'pocket_key');
-const remember = (place) => feed(place ? 'remember-' + place : 'remember', REMEMBER_URL + '/api/items' + (place ? '?place=' + place : ''), 'x-remember-key', 'remember_this_key');
+const glance = () => feed('glance', 's=calendar');
+const moneyFeed = () => feed('money', 's=money');
+const remember = (place) => feed(place ? 'remember-' + place : 'remember', 's=remember' + (place ? '&place=' + place : ''));
 
 // Flatten Glance days into events with a day reference.
 function glanceEvents(j, test) {
@@ -410,20 +415,22 @@ function dueWhen(iso, days, overdue) {
   const wd = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : WDN[d.getDay()];
   return (overdue ? 'Overdue ' : '') + wd + ' (' + md + ')';
 }
+// phone-setup-58: Ledger's block from the brain (bills[] and subs[] with due/next dates). Same rules as before.
 function dueItems(j) {
   const items = [];
-  const today = Date.parse(j.today + 'T12:00:00');
-  ((j.bills && j.bills.rows) || []).forEach((b) => {
-    if (b.state === 'paid') return;
+  const today = Date.parse((j.today || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
+  (j.bills || []).forEach((b) => {
+    if (b.state === 'paid' || !b.due) return;
     const days = Math.round((Date.parse(b.due + 'T12:00:00') - today) / 864e5);
     if (days > 14 && b.state !== 'overdue') return;
     const overdue = b.state === 'overdue';
-    items.push({ name: b.name, amount: b.show_amount, days, overdue, kind: 'Bill', when: dueWhen(b.due, days, overdue) });
+    items.push({ name: b.name.replace(/ Statement$/, ''), amount: b.amount, days, overdue, kind: 'Bill', when: dueWhen(b.due, days, overdue) });
   });
-  ((j.subs && j.subs.next) || []).forEach((s) => {
-    if (s.in_days > 14) return;
-    const iso = s.date || new Date(today + s.in_days * 864e5).toISOString().slice(0, 10);
-    items.push({ name: s.name, amount: s.show_amount, days: s.in_days, kind: 'Sub', when: dueWhen(iso, s.in_days, false) });
+  (j.subs || []).forEach((s) => {
+    if (!s.next || s.status === 'paused') return;
+    const days = Math.round((Date.parse(s.next + 'T12:00:00') - today) / 864e5);
+    if (days < 0 || days > 14) return;
+    items.push({ name: s.name, amount: s.amount, days, kind: 'Sub', when: dueWhen(s.next, days, false) });
   });
   return items.sort((a, b) => (b.overdue - a.overdue) || a.days - b.days);
 }
@@ -435,13 +442,14 @@ function dueRow(w, i, h) {
   const fs = h >= 24 ? 13.5 : 12.5;
   const a = r.addText(i.name); a.font = Font.semiboldSystemFont(fs); a.textColor = FG; a.lineLimit = 1; a.minimumScaleFactor = 0.85;
   r.addSpacer(5);
-  const m = r.addText(money(i.amount)); m.font = Font.systemFont(fs - 1); m.textColor = SUB; m.lineLimit = 1;
+  const m = r.addText(i.amount == null ? '' : money(i.amount)); m.font = Font.systemFont(fs - 1); m.textColor = SUB; m.lineLimit = 1;
   r.addSpacer(6); r.addSpacer();
   const t = r.addText(i.when); t.font = Font.mediumSystemFont(fs - 1); t.textColor = i.overdue ? RED : SUB; t.lineLimit = 1; t.minimumScaleFactor = 0.8;
   return r;
 }
 function dueWidget(j, size, offline) {
-  const w = base('due', new ListWidget());
+  const w = base('due', new ListWidget()); w.url = LEDGER_URL + '/?p=bills';
+  if (!j.has) { header(w, 'due'); line(w, 'Waiting On Ledger', { font: Font.boldSystemFont(18) }); line(w, 'Open Ledger once and it fills in', { size: 12, color: SUB, lines: 2 }); w.addSpacer(); footer(w, offline); return w; }
   const items = dueItems(j);
   const total = items.reduce((s, i) => s + (Number(i.amount) || 0), 0);
   header(w, 'due', size === 'small' ? '' : items.length ? money(total) + ' Total' : '');
@@ -475,35 +483,39 @@ function dueWidget(j, size, offline) {
 }
 
 // ---------- Left to Spend ----------
-function spendWidget(pj, gj, size, offline) {
-  const w = base('spend', new ListWidget());
-  const m = pj.money || {};
-  const pay = gj && gj.next_payday;
-  header(w, 'spend', size === 'small' ? '' : (m.as_of || ''));
-  if (!m.has || m.after_bills == null) { line(w, 'Waiting On Muse', { font: Font.boldSystemFont(18) }); line(w, 'Needs today\'s balance post', { size: 12, color: SUB }); w.addSpacer(); footer(w, offline); return w; }
-  const left = m.after_bills;
-  line(w, (left < 0 ? '-' : '') + money(left), { font: Font.boldSystemFont(size === 'small' ? 28 : 32), color: left < 0 ? RED : GREEN, min: 0.5 });
-  line(w, 'After bills still due', { size: 12, color: SUB });
+// phone-setup-58: Ledger's numbers through the brain. Big number = Safe to Spend (Ledger's own math: Spending minus what's
+// still committed before payday). Stats: Spending, Left Till Payday ($275 pot), payday. Large adds the bills still to pay.
+function spendWidget(j, size, offline) {
+  const w = base('spend', new ListWidget()); w.url = LEDGER_URL;
+  const safe = j.safe || {}, k = j.week || {};
+  const asOf = (() => { const t = Date.parse(j.as_of || ''); return t ? t12(t) : ''; })();
+  header(w, 'spend', size === 'small' ? '' : (asOf ? 'As of ' + asOf : ''));
+  if (!j.has || safe.amount == null) { line(w, 'Waiting On Ledger', { font: Font.boldSystemFont(18) }); line(w, 'Open Ledger once and it fills in', { size: 12, color: SUB, lines: 2 }); w.addSpacer(); footer(w, offline); return w; }
+  const left = safe.amount;
+  line(w, (left < 0 ? 'Short ' : '') + money(left), { font: Font.boldSystemFont(size === 'small' ? 28 : 32), color: left < 0 ? RED : GREEN, min: 0.5 });
+  line(w, 'Safe to spend', { size: 12, color: SUB });
+  const payIn = k.next ? Math.round((Date.parse(k.next + 'T12:00:00') - Date.parse((j.today || k.next) + 'T12:00:00')) / 864e5) : null;
+  const stale = j.stale ? 'Balance over a day old' : offline;
   if (size === 'small') {
     w.addSpacer();
-    if (pay) line(w, 'Payday ' + inDays(pay.in_days), { size: 12 });
-    footer(w, m.stale ? 'Balance over a day old' : offline); return w;
+    if (payIn != null) line(w, 'Payday ' + inDays(payIn), { size: 12 });
+    footer(w, stale); return w;
   }
   w.addSpacer(8);
   const s = w.addStack(); s.spacing = 14;
   function stat(label, value, color) { const c = s.addStack(); c.layoutVertically(); const a = c.addText(value); a.font = Font.semiboldSystemFont(15); a.textColor = color || FG; const b = c.addText(label); b.font = Font.systemFont(11); b.textColor = SUB; }
-  stat('Checking', money(m.checking));
-  if (m.spent_week != null) stat('Spent This Week', money(m.spent_week));
-  if (pay) stat(pay.title.replace(/paycheck/i, 'Pay').trim(), inDays(pay.in_days), GREEN);
+  stat('Spending', money(safe.spending), safe.level === 'red' ? RED : safe.level === 'amber' ? new Color('#ff9f0a') : null);
+  if (k.left != null) stat(k.left < 0 ? 'Over Till Payday' : 'Left Till Payday', money(k.left < 0 ? k.over : k.left), k.left < 0 ? new Color('#ff9f0a') : null);
+  if (payIn != null) stat('Payday', inDays(payIn), GREEN);
   if (size === 'large') {
     w.addSpacer(12);
     line(w, 'Still to Pay', { font: Font.semiboldSystemFont(12), color: SUB });
     w.addSpacer(4);
-    const rows = ((pj.bills && pj.bills.rows) || []).filter((b) => b.state !== 'paid').slice(0, 6);
+    const rows = (j.bills || []).filter((b) => b.state !== 'paid' && b.amount).sort((a, b) => (a.due < b.due ? -1 : 1)).slice(0, 6);
     if (!rows.length) line(w, 'Every bill is paid', { size: 12, color: GREEN });
-    rows.forEach((b) => { row(w, b.name, money(b.show_amount), b.state === 'overdue' ? '#ff453a' : ACCENT.due, { size: 12, rightColor: b.state === 'overdue' ? RED : SUB }); w.addSpacer(3); });
+    rows.forEach((b) => { row(w, b.name.replace(/ Statement$/, ''), money(b.amount), b.state === 'overdue' ? '#ff453a' : ACCENT.due, { size: 12, rightColor: b.state === 'overdue' ? RED : SUB }); w.addSpacer(3); });
   }
-  w.addSpacer(); footer(w, m.stale ? 'Balance over a day old' : offline);
+  w.addSpacer(); footer(w, stale);
   return w;
 }
 
@@ -924,11 +936,11 @@ async function tapDone(q) {
   a.message = [q.label || '', (q.notes || '').split('\n').filter(Boolean).map((x) => '• ' + x).join('\n')].filter(Boolean).join('\n\n'); // phone-setup-39: notes too
   a.addAction('Mark Done'); a.addCancelAction('Cancel');
   if ((await a.present()) === -1) return;
-  const key = Keychain.contains('remember_this_key') ? Keychain.get('remember_this_key') : '';
+  const key = Keychain.contains(BRAIN_KEY) ? Keychain.get(BRAIN_KEY) : ''; // phone-setup-58: Mark Done goes through the brain
   try {
-    const r = new Request(REMEMBER_URL + '/api/done');
+    const r = new Request(BRAIN + '/api/widget?do=done');
     r.method = 'POST'; r.timeoutInterval = 15;
-    r.headers = { 'x-remember-key': key, 'Content-Type': 'application/json' };
+    r.headers = { 'x-brain-key': key, 'Content-Type': 'application/json' };
     r.body = JSON.stringify({ id: q.done });
     const j = await r.loadJSON();
     if (!r.response || r.response.statusCode !== 200) throw new Error((j && (j.message || j.error)) || 'Server error');
@@ -1155,18 +1167,18 @@ async function lockInfo(code) {
     return { title: 'Jeremiah', main: st.big, sub: st.sub, short: st.short, inline: 'J · ' + st.big + (st.live ? ' till ' + st.short : '') };
   }
   if (code === 'due' || code === 'spend') {
-    const p = await pocket();
-    if (p.error) return { title: TITLE[code], main: 'Needs Key', sub: 'Run Phone Widgets', short: '?', inline: TITLE[code] + ' · needs key' };
+    const p = await moneyFeed();
+    if (p.error) return { title: TITLE[code], main: 'Needs Key', sub: 'Run Phone Widgets', short: '?', inline: TITLE[code] + ' · needs key', url: LEDGER_URL };
+    if (!p.j.has) return { title: TITLE[code], main: 'Waiting', sub: 'Open Ledger once', short: '…', inline: 'Waiting on Ledger', url: LEDGER_URL };
     if (code === 'spend') {
-      const m = p.j.money || {};
-      if (!m.has || m.spent_week == null) return { title: 'Left Till Payday', main: 'Waiting', sub: 'On Muse', short: '…', inline: 'Waiting on Muse' };
-      const left = WEEK_BUDGET - Number(m.spent_week), over = left < 0;
-      const v = money(left); // phone-setup-48: no minus sign (read like a negative balance); the circle says OVER instead
-      return { title: over ? 'Over Till Payday' : 'Left Till Payday', main: over ? v + ' Over' : v, sub: 'Spending ' + money(m.checking), short: v, top: over ? 'OVER' : null, inline: v + (over ? ' over' : ' left') + ' till payday' };
+      const k = p.j.week || {};
+      if (k.left == null) return { title: 'Left Till Payday', main: 'Waiting', sub: 'Open Ledger once', short: '…', inline: 'Waiting on Ledger', url: LEDGER_URL };
+      const over = k.left < 0, v = money(over ? k.over : k.left); // phone-setup-58: Ledger's own number; no minus sign, the circle says OVER
+      return { title: over ? 'Over Till Payday' : 'Left Till Payday', main: over ? v + ' Over' : v, sub: 'Spending ' + money((p.j.safe || {}).spending), short: v, top: over ? 'OVER' : null, inline: v + (over ? ' over' : ' left') + ' till payday', url: LEDGER_URL };
     }
     const it = dueItems(p.j)[0];
-    if (!it) return { title: 'Due Soon', main: 'All Clear', sub: '2 weeks', short: '✓', inline: 'Nothing due soon' };
-    return { title: 'Due Soon', main: it.name, sub: money(it.amount) + ' · ' + it.when, short: money(it.amount), inline: it.name + ' ' + money(it.amount) + ' · ' + it.when.toLowerCase() };
+    if (!it) return { title: 'Due Soon', main: 'All Clear', sub: '2 weeks', short: '✓', inline: 'Nothing due soon', url: LEDGER_URL + '/?p=bills' };
+    return { title: 'Due Soon', main: it.name, sub: money(it.amount) + ' · ' + it.when, short: money(it.amount), inline: it.name + ' ' + money(it.amount) + ' · ' + it.when.toLowerCase(), url: LEDGER_URL + '/?p=bills' };
   }
   const g = await glance();
   if (g.error) return { title: TITLE[code] || 'Up Next', main: 'Needs Key', sub: 'Run Phone Widgets', short: '?', inline: 'Glance · needs key' };
@@ -1268,11 +1280,10 @@ async function build(code, size) {
     return w;
   }
   if (code === 'due' || code === 'spend') {
-    const p = await pocket();
-    if (p.error) return errorWidget(code, p.error);
+    const p = await moneyFeed();
+    if (p.error) { const w = errorWidget(code, p.error); w.url = LEDGER_URL; return w; }
     if (code === 'due') return dueWidget(p.j, size, p.offline);
-    const g = await glance();
-    return spendWidget(p.j, g.j, size, p.offline);
+    return spendWidget(p.j, size, p.offline);
   }
   if (!MATCH[code]) return errorWidget('inc', 'Unknown parameter "' + code + '". Use inc, hd, liftoff, due, spend, people, jeremiah, irina, next, remember, said or onsite.');
   const g = await glance();
@@ -1310,9 +1321,9 @@ async function main() {
   if (q.done) { await tapDone(q); return Script.complete(); }
   // In the app: previews + settings.
   const codes = ['inc', 'hd', 'liftoff', 'due', 'spend', 'people', 'jeremiah', 'irina', 'next', 'remember', 'said', 'onsite'];
-  const a = new Alert(); a.title = 'Phone Widgets'; a.message = VERSION + ' · Remember This key ' + (Keychain.contains('remember_this_key') ? 'set' : 'missing');
+  const a = new Alert(); a.title = 'Phone Widgets'; a.message = VERSION + ' · Brain key ' + (Keychain.contains(BRAIN_KEY) ? 'set' : 'missing');
   codes.forEach((c) => a.addAction('Preview ' + TITLE[c]));
-  a.addAction('Set Glance Key'); a.addAction('Set Pocket Key'); a.addAction('Set Remember This Key'); a.addAction('Pick Jeremiah\'s Calendar'); a.addAction('Pick INC Calendar'); a.addAction('Check INC Rules');
+  a.addAction('Set Brain Key'); a.addAction('Pick Jeremiah\'s Calendar'); a.addAction('Pick INC Calendar'); a.addAction('Check INC Rules');
   a.addCancelAction('Done');
   const i = await a.present();
   if (i < 0) return Script.complete();
@@ -1326,11 +1337,9 @@ async function main() {
     const fn = 'present' + fam[0].toUpperCase() + fam.slice(1);
     if (typeof w[fn] === 'function') await w[fn]();
     else { const a2 = new Alert(); a2.title = 'Preview not available'; a2.message = 'Add it to the lock screen to see it.'; a2.addAction('OK'); await a2.present(); }
-  } else if (i === codes.length) await askKey('glance_widget_key', 'Glance Widget Key');
-  else if (i === codes.length + 1) await askKey('pocket_key', 'Pocket Key');
-  else if (i === codes.length + 2) await askKey('remember_this_key', 'Remember This Key');
-  else if (i === codes.length + 3) await pickJeremiah();
-  else if (i === codes.length + 4) await pickInc();
+  } else if (i === codes.length) await askKey(BRAIN_KEY, 'Brain Key (BRAIN_WIDGET_KEY)');
+  else if (i === codes.length + 1) await pickJeremiah();
+  else if (i === codes.length + 2) await pickInc();
   else await checkInc();
   Script.complete();
 }
