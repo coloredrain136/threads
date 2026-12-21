@@ -1,4 +1,4 @@
-// Threads · Phone section (threads-51; threads-66: Pocket retired, Phone Widgets reads everything from the brain)
+// Threads · Phone section (threads-51; threads-66: Pocket retired, Phone Widgets reads everything from the brain; threads-67: newer script wins)
 // Two tabs: Home Screens (every Focus drawn as Duo pages + lock screen) and Widgets (every Scriptable widget, every size).
 // The widgets aren't redrawn by hand: the real scripts (Brain.js, Phone Widgets.js) run against a small
 // Scriptable stand-in (ListWidget, stacks, text, spacers, SF Symbols) fed with sample data, and the result is drawn here.
@@ -463,10 +463,16 @@ async function loadScripts(opts) {
   await Promise.all(Object.keys(SCRIPTS).map(async (k) => {
     if (SRC[k]) return;
     const s = SCRIPTS[k];
-    let text = '', from = '';
-    try { text = opts.docText ? await opts.docText(s.doc) : ''; if (text) from = 'Threads Docs'; } catch (e) { text = ''; }
-    if (!text) { try { const r = await fetch('/widgets/' + s.file + '?v=' + encodeURIComponent(opts.version || '')); if (r.ok) { text = await r.text(); from = 'bundled with ' + (opts.version || 'Threads'); } } catch (e) {} }
-    const ver = (text.match(/const VERSION = '([^']+)'/) || [])[1] || '?';
+    // threads-67: load both and keep the newer script (a big script can be too long to sync into Threads Docs,
+    // so the copy bundled with Threads may be ahead of the doc).
+    const verOf = (t) => (t.match(/const VERSION = '([^']+)'/) || [])[1] || '';
+    const num = (v) => +((v.match(/-(\d+)$/) || [])[1] || 0);
+    let doc = '', bundled = '';
+    try { doc = opts.docText ? (await opts.docText(s.doc)) || '' : ''; } catch (e) { doc = ''; }
+    try { const r = await fetch('/widgets/' + s.file + '?v=' + encodeURIComponent(opts.version || '')); if (r.ok) bundled = await r.text(); } catch (e) {}
+    const useDoc = doc && (!bundled || num(verOf(doc)) >= num(verOf(bundled)));
+    const text = useDoc ? doc : bundled, from = !text ? '' : useDoc ? 'Threads Docs' : 'bundled with ' + (opts.version || 'Threads');
+    const ver = verOf(text) || '?';
     SRC[k] = { text, from, ver };
   }));
 }
