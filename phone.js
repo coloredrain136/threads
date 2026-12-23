@@ -1,6 +1,6 @@
-// Threads · Phone section (threads-51; threads-66: Pocket retired, Phone Widgets reads everything from the brain; threads-67: newer script wins)
+// Threads · Phone section (threads-51; threads-66: Pocket retired, Phone Widgets reads everything from the brain; threads-67: newer script wins; threads-68: Calendar script)
 // Two tabs: Home Screens (every Focus drawn as Duo pages + lock screen) and Widgets (every Scriptable widget, every size).
-// The widgets aren't redrawn by hand: the real scripts (Brain.js, Phone Widgets.js) run against a small
+// The widgets aren't redrawn by hand: the real scripts (Brain.js, Phone Widgets.js, Calendar.js) run against a small
 // Scriptable stand-in (ListWidget, stacks, text, spacers, SF Symbols) fed with sample data, and the result is drawn here.
 // Scripts load from Threads Docs (claude/<file>.js, synced by any chat that changes them), else the copy bundled with Threads.
 (function () {
@@ -397,11 +397,13 @@ function calEvents(f, s, e, cals) {
    ===================================================================== */
 const SCRIPTS = {
   brain: { name: 'Brain', file: 'brain.js', doc: 'claude/brain.js', phone: 'Brain', lock: true, xl: true },
+  calendar: { name: 'Calendar', file: 'calendar.js', doc: 'claude/calendar.js', phone: 'Calendar', lock: false, xl: true }, // threads-68
   phone: { name: 'Phone Widgets', file: 'phone-widgets.js', doc: 'claude/phone-widgets.js', phone: 'Phone Widgets', lock: true, xl: true }
 };
 const MODES = [
   ['brain', 'current', 'Current Build'], ['brain', 'active', 'Active Builds'], ['brain', 'health', 'Builds Health'], ['brain', 'next', 'Do This Next'], ['brain', 'live', 'Live Check'], ['brain', 'shipped', 'Shipped This Week'], ['brain', 'week', 'Left Till Payday'], ['brain', 'balances', 'Balances'], ['brain', 'paycheck', 'Next Paycheck'],
-  ['phone', 'remember', 'Remember This'], ['phone', 'said', 'Said at Work'], ['phone', 'inc', 'INC Day'], ['phone', 'onsite', 'INC On-Sites'], ['phone', 'hd', 'HD Shifts'], ['phone', 'liftoff', 'Liftoff Schedule'], ['phone', 'due', 'Due Soon'], ['phone', 'spend', 'Left to Spend'], ['phone', 'next', 'Up Next'], ['phone', 'irina', 'Irina'], ['phone', 'jeremiah', 'Jeremiah'], ['phone', 'people', 'Irina & Jeremiah']
+  ['phone', 'remember', 'Remember This'], ['phone', 'said', 'Said at Work'], ['phone', 'inc', 'INC Day'], ['phone', 'onsite', 'INC On-Sites'], ['phone', 'hd', 'HD Shifts'], ['phone', 'liftoff', 'Liftoff Schedule'], ['phone', 'due', 'Due Soon'], ['phone', 'spend', 'Left to Spend'], ['phone', 'next', 'Up Next'], ['phone', 'irina', 'Irina'], ['phone', 'jeremiah', 'Jeremiah'], ['phone', 'people', 'Irina & Jeremiah'],
+  ['calendar', 'today', 'Today'], ['calendar', 'tomorrow', 'Tomorrow'], ['calendar', 'week', 'This Week'] // threads-68: Pocket's calendar half
 ];
 // Box sizes in points (duo-skill v1 §6; measured on Joe's Duo where noted). What Scriptable reports as the screen: Size{width,height}.
 const WHERE = {
@@ -426,15 +428,15 @@ const DOCK = ['Claude', 'Chrome', 'Phone', 'Messages'];
 const FOCUS = [
   { id: 'personal', name: 'Personal', note: 'No Focus (default)', color: '#5b8cff', checked: 'Checked on your Duo (home Nov 30, lock Dec 2)', turnOn: 'Default: whenever no Focus is on.', wall: ['#61717f', '#05070c'], lockWall: ['#9aa6b0', '#10161c'],
     front: [W('phone', 'remember', 'medium'), ...['Crunchyroll', 'Spark', '1Password', 'Call Her', 'Oura', 'TikTok', 'Music', 'Glance', 'Photos', 'App Store', 'Settings', 'Remember', 'Shortcuts', 'BofA', 'Muse', 'Audible'].map(app)],
-    inside: [{ sys: 'Pocket (retired)', size: 'large', label: 'Pocket was deleted Dec 21. Tell Claude what is here now.' }, ...['Volley', 'ChatGPT', 'Capital One', 'Rally', 'Files', 'Cour', 'Threads', 'Ladder'].map(app)],
+    inside: [W('calendar', 'today', 'large'), ...['Volley', 'ChatGPT', 'Capital One', 'Rally', 'Files', 'Cour', 'Threads', 'Ladder'].map(app)],
     lock: { items: [W('phone', 'next', 'accessoryRectangular'), { sys: 'Next Alarm', shape: 'circle', glyph: '⏰', text: '7:00' }, W('phone', 'spend', 'accessoryCircular')], controls: ['Flashlight', 'Action Menu'], dateOnly: true } },
   { id: 'inc', name: 'INC Systems', color: '#0a84ff', checked: 'Home screen checked on your Duo (Dec 7). Lock screen is next.', turnOn: 'Schedule ~8:20 AM weekdays + Control Center toggle.', wall: ['#1a2440', '#05070d'], lockWall: ['#161d30', '#05070d'],
     front: [{ sys: 'Shortcuts', size: 'medium', label: 'INC Systems', list: ['Site Photos', 'Site Photo', 'INC Notes', 'INC Note'] }, ...['Authenticator', 'Maps', 'Passportal', 'Copilot', '1Password', 'Files', 'Back to INC', '3CX', 'Teams', 'Duo Mobile', 'Nilear', 'Glance', 'Notes', 'LastPass', 'AutoElevate', 'CAddress'].map(app)],
     inside: [W('phone', 'inc', 'large'), app('Goodnotes'), { folder: 'Entertainment', apps: ['Audible', 'Crunchyroll', 'Music'] }, ...['Outlook', 'Photos', 'Settings', 'App Store'].map(app)],
     lock: { items: [{ sys: 'No Events Today', shape: 'rect', glyph: '📅', text: 'Placeholder · not decided' }, { sys: 'Shortcut', shape: 'circle', glyph: '·', text: '' }, { sys: 'Shortcut', shape: 'circle', glyph: '·', text: '' }], controls: ['Focus', 'Copied Address', 'Where To?'], note: 'Next up: replace the placeholders; Back to INC replaces Where To?.' } },
   { id: 'home-depot', name: 'Home Depot', color: '#f96302', checked: 'Planned in Phone Studio (Nov 20). Said at Work moved onto page 2 (Nov 22). Not checked on the phone.', planned: true, turnOn: 'Location: arriving at The Home Depot Fenton.', wall: ['#dc8a48', '#8c2e1a'], lockWall: ['#e28746', '#962c18'],
-    front: [{ sys: 'Pocket (retired)', size: 'medium', label: 'Pocket was deleted Dec 21. Tell Claude what is here now.' }, ...['Spark', 'Notes', 'Maps', 'Glance', 'Measure', 'Photos', 'Workforce', 'Home Depot'].map(app), { sys: 'Shortcuts', size: 'medium', label: 'Home Depot', list: ['Lunch/Break', 'Site Photo', 'Remember This', 'Measure'] }],
-    inside: [{ sys: 'Pocket (retired)', size: 'large', label: 'Pocket was deleted Dec 21. Tell Claude what is here now.' }, W('phone', 'said', 'medium')],
+    front: [W('calendar', 'today', 'medium'), ...['Spark', 'Notes', 'Maps', 'Glance', 'Measure', 'Photos', 'Workforce', 'Home Depot'].map(app), { sys: 'Shortcuts', size: 'medium', label: 'Home Depot', list: ['Lunch/Break', 'Site Photo', 'Remember This', 'Measure'] }],
+    inside: [W('calendar', 'week', 'large'), W('phone', 'said', 'medium')],
     lock: { items: [W('phone', 'said', 'accessoryRectangular'), { sys: 'Next Alarm', shape: 'circle', glyph: '⏰', text: '7:00' }, { sys: 'Battery', shape: 'circle', glyph: '▮', text: '82%' }], controls: ['Flashlight', 'Lunch/Break'] } },
   { id: 'dev', name: 'Dev', color: '#ff6b5e', checked: 'Planned in Phone Studio (Nov 20). Not checked on the phone. Build widgets now come from Brain.js.', planned: true, turnOn: 'By hand.', wall: ['#1a2236', '#05070c'], lockWall: ['#1a2236', '#05070c'],
     front: [...['Dusk', 'Liftoff CC', 'Volley', 'Cour', 'Rally', 'Huddle', 'Duo Mobile', 'Files', 'ChatGPT', 'Shortcuts', 'Threads', '1Password', 'Supabase', 'Vercel', 'GitHub', 'Ladder'].map(app), { sys: 'Shortcuts', size: 'medium', label: 'Dev', list: ['Sync Threads', 'Park This', 'Remember This', 'Copy Handoff'] }],
@@ -442,18 +444,18 @@ const FOCUS = [
     lock: { items: [W('brain', 'next', 'accessoryRectangular'), { sys: 'Next Alarm', shape: 'circle', glyph: '⏰', text: '7:00' }, { sys: 'Battery', shape: 'circle', glyph: '▮', text: '82%' }], controls: ['Remember This', 'Action Menu'] } },
   { id: 'liftoff', name: 'Liftoff', color: '#FFC928', checked: 'Planned in Phone Studio (Nov 20). Not checked on the phone. Liftoff is paused.', planned: true, turnOn: 'By hand: Liftoff toggle in Control Center.', wall: ['#16244a', '#0B1426'], lockWall: ['#16244a', '#0B1426'],
     front: [W('phone', 'remember', 'medium'), W('phone', 'liftoff', 'medium'), ...['Phone Studio', '1Password', 'Files', 'Photos', 'Notes', 'Google Voice', 'Spark', 'Liftoff CC'].map(app)],
-    inside: [{ sys: 'Liftoff Command Center', size: 'large', label: 'Not built: its data lives in a claude.ai artifact' }, { sys: 'Pocket (retired)', size: 'medium', label: 'Pocket was deleted Dec 21. Tell Claude what is here now.' }],
+    inside: [{ sys: 'Liftoff Command Center', size: 'large', label: 'Not built: its data lives in a claude.ai artifact' }, W('calendar', 'today', 'medium')],
     lock: { items: [W('phone', 'liftoff', 'accessoryRectangular'), { sys: 'Liftoff', shape: 'circle', glyph: '🚀', text: '' }, { sys: 'Battery', shape: 'circle', glyph: '▮', text: '82%' }], controls: ['Remember This', 'Action Menu'] } },
   { id: 'pickleball', name: 'Pickleball', color: '#30d158', checked: 'Planned in Phone Studio (Nov 20). Not checked on the phone.', planned: true, turnOn: 'Location: Brighton Pickleball Club + Control Center toggle.', wall: ['#2f6b3a', '#0d1f12'], lockWall: ['#2f6b3a', '#0d1f12'],
-    front: [{ sys: 'Pocket (retired)', size: 'medium', label: 'Pocket was deleted Dec 21. Tell Claude what is here now.' }, ...['Settings', 'Audible', 'Photos', 'Maps', 'Music', 'Oura', 'Rally', 'Court Reserve'].map(app), { sys: 'Shortcuts', size: 'medium', label: 'Pickleball', list: ['Check-In Pass', 'Open Oura', 'Rally', 'Court Reserve'] }],
-    inside: [{ sys: 'Pocket (retired)', size: 'large', label: 'Pocket was deleted Dec 21. Tell Claude what is here now.' }, W('phone', 'remember', 'medium')],
+    front: [W('calendar', 'today', 'medium'), ...['Settings', 'Audible', 'Photos', 'Maps', 'Music', 'Oura', 'Rally', 'Court Reserve'].map(app), { sys: 'Shortcuts', size: 'medium', label: 'Pickleball', list: ['Check-In Pass', 'Open Oura', 'Rally', 'Court Reserve'] }],
+    inside: [W('calendar', 'week', 'large'), W('phone', 'remember', 'medium')],
     lock: { items: [{ sys: 'Open Play', shape: 'rect', glyph: '🏓', text: 'Open Play 6–8p' }, { sys: 'Next Alarm', shape: 'circle', glyph: '⏰', text: '7:00' }, { sys: 'Battery', shape: 'circle', glyph: '▮', text: '82%' }], controls: ['Check-In Pass', 'Open Oura'] } },
   { id: 'guest', name: 'Guest', color: '#8e8e93', checked: 'Planned in Phone Studio (Nov 20). Not built yet (after INC).', planned: true, turnOn: 'Guest (30 min) button on Control Center page 1; turns itself off.', wall: ['#8a8f98', '#3a3d44'], lockWall: ['#8a8f98', '#3a3d44'],
     front: [{ sys: 'Clock', size: 'large', label: 'Apple Clock' }, ...['Audible', 'Fitness', 'Measure', 'Clock', 'Google Maps', 'Calculator', 'Weather', 'Music'].map(app)],
     inside: [{ sys: 'Batteries', size: 'medium', label: 'Apple Batteries' }, ...['Home Depot', 'Settings', 'App Store', 'Maps'].map(app)],
     lock: { items: [{ sys: 'Next Alarm', shape: 'circle', glyph: '⏰', text: '7:00' }, { sys: 'Battery', shape: 'circle', glyph: '▮', text: '82%' }], controls: ['Flashlight', 'Action Menu'] } }
 ];
-const TODAY_VIEW = { checked: 'Checked on your Duo (Nov 30). Sizes for Irina, Jeremiah and On-Sites come from the plan.', items: [W('phone', 'due', 'medium'), W('phone', 'irina', 'small'), W('phone', 'jeremiah', 'small'), W('phone', 'onsite', 'medium'), { sys: 'Pocket (retired)', size: 'medium', label: 'Pocket was deleted Dec 21. Tell Claude what is here now.' }, W('phone', 'remember', 'large', { todo: true })] };
+const TODAY_VIEW = { checked: 'Checked on your Duo (Nov 30). Sizes for Irina, Jeremiah and On-Sites come from the plan.', items: [W('phone', 'due', 'medium'), W('phone', 'irina', 'small'), W('phone', 'jeremiah', 'small'), W('phone', 'onsite', 'medium'), { sys: 'Pocket Money (retired)', size: 'medium', label: 'Was Pocket\'s Money widget. Brain.js week or Phone Widgets spend replace it.' }, W('phone', 'remember', 'large', { todo: true })] };
 
 /* =====================================================================
    5. Loading the scripts (Threads Docs first, then the bundled copy)
@@ -723,7 +725,7 @@ const SEC_ICON = { money: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0
 // Grouped by what the widget is about, not which script draws it (Joe, Dec 13). Said at Work lives on the Home Depot screen, so Personal.
 const SECTIONS = [
   { id: 'money', name: 'Money', color: '#30d158', items: [['brain', 'week'], ['brain', 'balances'], ['brain', 'paycheck'], ['phone', 'spend'], ['phone', 'due']] },
-  { id: 'personal', name: 'Personal', color: '#0a84ff', items: [['phone', 'remember'], ['phone', 'next'], ['phone', 'hd'], ['phone', 'said'], ['phone', 'liftoff'], ['phone', 'irina'], ['phone', 'jeremiah'], ['phone', 'people']] },
+  { id: 'personal', name: 'Personal', color: '#0a84ff', items: [['calendar', 'today'], ['calendar', 'tomorrow'], ['calendar', 'week'], ['phone', 'remember'], ['phone', 'next'], ['phone', 'hd'], ['phone', 'said'], ['phone', 'liftoff'], ['phone', 'irina'], ['phone', 'jeremiah'], ['phone', 'people']] },
   { id: 'builds', name: 'Builds', color: '#9d7bff', items: [['brain', 'current'], ['brain', 'next'], ['brain', 'active'], ['brain', 'health'], ['brain', 'live'], ['brain', 'shipped']] },
   { id: 'inc', name: 'INC Systems', color: '#ff9f0a', items: [['phone', 'inc'], ['phone', 'onsite']] }
 ];
