@@ -181,6 +181,7 @@ body.v-detail .main{padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
 .srow .ncount{font-style:normal;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:color-mix(in srgb,var(--danger) 85%,transparent);color:#fff;font:700 11px/18px system-ui;text-align:center}
 .gicon,.hw-ic{position:relative;overflow:hidden}
 .gicon .aimg,.hw-ic .aimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;background:var(--card,#111);opacity:0;transition:opacity .2s}
+.gicon.now > .aimg{transition:none}
 .has-img > .aimg{opacity:1} /* threads-56: invisible while it tries, so the emoji shows instead of iOS's broken-image ? */
 .gicon.has-img,.hw-ic.has-img{background:none!important;box-shadow:none}
 .ic-l{font-weight:700;font-size:.85em;opacity:.8}
@@ -1243,6 +1244,13 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 .pj2.enter .tile:nth-child(4),.page.enter :is(.nowcard,.pcard,.ym > *,.plist > *):nth-child(4){animation-delay:.1s}
 .pj2.enter .tile:nth-child(5),.page.enter :is(.nowcard,.pcard,.ym > *,.plist > *):nth-child(5){animation-delay:.13s}
 .pj2.enter .tile:nth-child(n+6),.page.enter :is(.nowcard,.pcard,.ym > *,.plist > *):nth-child(n+6){animation-delay:.16s}
+/* threads-69: on the computer and open Duo a page change is one quick fade (no rising, scaling or staggered tiles) */
+@keyframes softIn{from{opacity:.35}to{opacity:1}}
+.dk-card.dk-in{animation:softIn .16s ease-out}
+@media (min-width:900px){
+  .page.enter,.page.enter.back,.page.pj2.enter{animation:softIn .16s ease-out}
+  .pj2.enter .hero2,.pj2.enter .tile,.page.enter .nowcard,.page.enter .pcard,.page.enter .ym > *,.page.enter .plist > *{animation:none}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -1256,7 +1264,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-68'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-69'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1534,7 +1542,8 @@ let icGood = {}; try { icGood = JSON.parse(localStorage.getItem('threads.icons')
 // threads-56: apps with no icon at any path are remembered for 3 days, so they don't retry (and flicker) on every load
 let icNone = {}; try { icNone = JSON.parse(localStorage.getItem('threads.icNone') || '{}') || {}; } catch (e) {}
 const icNoneFresh = (o) => icNone[o] && Date.now() - icNone[o] < 3 * 864e5;
-window.icOk = (img) => { img.parentNode.classList.add('has-img'); try { const o = new URL(img.src).origin; if (icNone[o]) { delete icNone[o]; localStorage.setItem('threads.icNone', JSON.stringify(icNone)); } if (icGood[o] !== img.src) { icGood[o] = img.src; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} };
+const icShown = new Set(); // threads-69: loaded this session, so a re-render shows them at once instead of fading in again
+window.icOk = (img) => { icShown.add(img.src); img.parentNode.classList.add('has-img'); try { const o = new URL(img.src).origin; if (icNone[o]) { delete icNone[o]; localStorage.setItem('threads.icNone', JSON.stringify(icNone)); } if (icGood[o] !== img.src) { icGood[o] = img.src; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} };
 const isProjLike = (s) => s && !s.is_inbox && !sysOf(s) && (!s.parent_id || !!parentProj(s) || projects().includes(s));
 const iconSrcs = (s) => {
   if (!isProjLike(s)) return [];
@@ -1547,10 +1556,10 @@ const iconSrcs = (s) => {
   if (o) { const hit = icGood[o]; if (hit) out.push(hit); out.push(...['icon-180.png', 'apple-touch-icon.png', 'icon-192.png', 'icons/icon-192.png', 'icons/icon-180.png', 'icons/apple-touch-icon.png'].map((f) => `${o}/${f}`).filter((u) => u !== hit)); }
   return out.filter((u) => !icBad.has(u));
 };
-window.icNext = (img) => { icBad.add(img.src); try { const o = new URL(img.src).origin; if (icGood[o] === img.src) { delete icGood[o]; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} const l = (img.dataset.s || '').split('|').filter((u) => u && !icBad.has(u)); if (l.length) { img.dataset.s = l.slice(1).join('|'); img.src = l[0]; } else { try { const o = new URL(img.src).origin; if (!icGood[o]) { icNone[o] = Date.now(); localStorage.setItem('threads.icNone', JSON.stringify(icNone)); } } catch (e) {} img.remove(); } };
-const appImg = (s) => { const l = iconSrcs(s); return l.length ? `<img class="aimg" src="${esc(l[0])}" data-s="${esc(l.slice(1).join('|'))}" onerror="icNext(this)" onload="icOk(this)" alt="" loading="lazy" decoding="async">` : ''; };
+window.icNext = (img) => { icBad.add(img.src); icShown.delete(img.src); img.parentNode?.classList.remove('has-img', 'now'); try { const o = new URL(img.src).origin; if (icGood[o] === img.src) { delete icGood[o]; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} const l = (img.dataset.s || '').split('|').filter((u) => u && !icBad.has(u)); if (l.length) { img.dataset.s = l.slice(1).join('|'); img.src = l[0]; } else { try { const o = new URL(img.src).origin; if (!icGood[o]) { icNone[o] = Date.now(); localStorage.setItem('threads.icNone', JSON.stringify(icNone)); } } catch (e) {} img.remove(); } };
+const appImg = (s) => { const l = iconSrcs(s); return l.length ? `<img class="aimg" src="${esc(l[0])}" data-s="${esc(l.slice(1).join('|'))}" onerror="icNext(this)" onload="icOk(this)" alt="" ${icShown.has(l[0]) ? 'decoding="sync"' : 'loading="lazy" decoding="async"'}>` : ''; };
 const icFallback = (s) => s.icon ? esc(s.icon) : (isProjLike(s) ? `<span class="ic-l">${esc(String(s.name || '?').trim().charAt(0).toUpperCase())}</span>` : ICON.folder);
-const gIcon = (s) => `<span class="gicon">${icFallback(s)}${appImg(s)}</span>`;
+const gIcon = (s) => `<span class="gicon${icShown.has(iconSrcs(s)[0]) ? ' has-img now' : ''}">${icFallback(s)}${appImg(s)}</span>`;
 
 // ---------- server ----------
 async function api(path, opts = {}) {
@@ -1610,7 +1619,7 @@ async function load() {
     if (localStorage.getItem('threads.look29') && t && THEMES[t] && t !== S.theme) applyTheme(t);
     lookOnce();
     if (S.view === 'detail') { renderTop(); return; } // don't clobber what you're typing
-    renderTop(); renderContent();
+    softRender();
     openDeepLink();
     liveMaybe(); // Live Check on open (threads-26)
     tierMovedCheck(); // tier moves made by Claude (threads-34)
@@ -1854,7 +1863,7 @@ async function liveCheck(slug) {
     const j = await api(`/api/live?${slug ? `slug=${encodeURIComponent(slug)}` : 'run=1'}`);
     if (j.live && typeof j.live === 'object') { S.settings.live = j.live; saveCache(); }
     if (slug) { const r = j.live?.results?.[slug]; toast(r ? `${j.ran ? '' : 'Checked a moment ago. '}${LIVE_L[r.state]?.[1] || 'Checked'}: ${liveDetail(r)}` : j.why || 'Checked'); }
-    if (S.view !== 'detail') { renderTop(); renderContent(); }
+    if (S.view !== 'detail') softRender();
   } catch (err) {
     if (slug) toast(`Couldn't check. ${err.message}`, true);
   } finally { if (!slug) S.liveBusy = false; }
@@ -2117,7 +2126,7 @@ function usageHTML() {
     <p class="muted" style="font-size:12.5px;margin:4px 4px 20px">${Object.keys(AI_NAME).filter((a) => a !== 'other').map((a) => `<span class="us-dot" style="background:${AI_COLOR[a]}"></span> ${AI_NAME[a]}`).join(' &nbsp; ')}</p></div>`;
 }
 async function loadDocs() {
-  try { const j = await api('/api/docs'); S.docs = j.docs || []; S.docsAt = Date.now(); if (S.view !== 'detail' && ['project', 'docs', 'home'].includes(S.route)) renderContent(); } catch {}
+  try { const j = await api('/api/docs'); S.docs = j.docs || []; S.docsAt = Date.now(); if (S.view !== 'detail' && ['project', 'docs', 'home'].includes(S.route)) softRender(); } catch {}
 }
 async function openDoc(path) {
   const meta = (S.docs || []).find((x) => x.path === path);
@@ -2795,7 +2804,7 @@ function renderSide() {
   const list = deckList(), mineN = list.filter(isMine).length, inboxN = nn || sysCount('ideas');
   const tileB = (r, ic, label, sub, c, isOn) => `<button class="sb-tile${isOn ? ' on' : ''}" data-act="go" data-r="${r}" style="--c:${c}" title="${label}"><span class="sb-ic">${ic}</span><span class="lbl"><b>${label}</b><small>${sub}</small></span>${r === 'triage' && nn ? `<i class="ncount">${nn}</i>` : ''}</button>`;
   const shelfOn = S.route === 'shelf' || S.route === 'archive' || S.route === 'shipped' || (S.route === 'group' && !S.filter && !(ideas && S.gid === ideas.id));
-  el.innerHTML = `<div class="side-top"><button class="brand" data-act="go" data-r="home" title="Home"><i>🧵</i><span class="lbl">Threads</span></button><button class="icon-btn side-tog" data-act="side-cycle" title="Shrink the sidebar (icons only, then full screen)" aria-label="Shrink the sidebar">${ICON.sidebar}</button><button class="icon-btn" data-act="search-open" title="Search (⌘K)" aria-label="Search">${ICON.search}</button><button class="icon-btn" data-act="add" title="New (N)" aria-label="New">${ICON.plus}</button></div>
+  const html = `<div class="side-top"><button class="brand" data-act="go" data-r="home" title="Home"><i>🧵</i><span class="lbl">Threads</span></button><button class="icon-btn side-tog" data-act="side-cycle" title="Shrink the sidebar (icons only, then full screen)" aria-label="Shrink the sidebar">${ICON.sidebar}</button><button class="icon-btn" data-act="search-open" title="Search (⌘K)" aria-label="Search">${ICON.search}</button><button class="icon-btn" data-act="add" title="New (N)" aria-label="New">${ICON.plus}</button></div>
     <div class="sb-tiles">
       ${tileB('home', ICON.home, 'Home', `${list.length} building`, '#8fb3ff', S.route === 'home' && !S.filter)}
       ${tileB('triage', ICON.tag, 'Ideas', inboxN ? `${inboxN} waiting` : 'Inbox', '#f2c46d', S.route === 'triage' || (ideas && S.route === 'group' && S.gid === ideas.id && !S.filter))}
@@ -2805,9 +2814,35 @@ function renderSide() {
     <div class="sb-h"><span>Building</span>${mineN ? `<small>${mineN} on you</small>` : ''}</div>
     <div class="sb-list">${list.map(sbRow).join('') || '<p class="wm-empty">Nothing in Building.</p>'}</div>
     <div class="sb-foot"><button class="sb-btn" data-act="sync" title="Copy &quot;sync threads&quot; and open a new Builds chat">${ICON.sync}<span class="lbl">Sync</span></button><button class="sb-btn" data-act="settings" title="Settings">${ICON.gear}<span class="lbl">Settings</span></button></div>`;
+  patchSide(el, html);
 }
+// threads-69: the sidebar updates in place instead of being rebuilt on every click (that flashed the icons and reset its scroll).
+function patchSide(el, html) {
+  if (!el.firstElementChild) { el.innerHTML = html; return; }
+  const t = document.createElement('div'); t.innerHTML = html;
+  patchKids(el, t);
+}
+function patchKids(a, b) {
+  const x = [...a.childNodes], y = [...b.childNodes];
+  if (x.length !== y.length || x.some((n, i) => n.nodeName !== y[i].nodeName)) {
+    // a list changed length: keep the rows that are still there
+    const keep = new Map(x.filter((n) => n.dataset?.id).map((n) => [n.dataset.id, n]));
+    a.replaceChildren(...y.map((n) => { const k = keep.get(n.dataset?.id); if (!k || k.nodeName !== n.nodeName) return n; patchNode(k, n); return k; }));
+    return;
+  }
+  x.forEach((n, i) => patchNode(n, y[i]));
+}
+function patchNode(n, m) {
+  if (n.nodeType !== 1) { if (n.nodeValue !== m.nodeValue) n.nodeValue = m.nodeValue; return; }
+  if ((n.dataset.id || '') !== (m.dataset.id || '')) { n.replaceWith(m); return; }
+  if (n.classList.contains('gicon')) { if (n.firstChild?.nodeValue !== m.firstChild?.nodeValue || (!n.querySelector('.aimg') && m.querySelector('.aimg'))) n.replaceWith(m); return; } // its image loads on its own
+  for (const { name, value } of [...m.attributes]) if (n.getAttribute(name) !== value) n.setAttribute(name, value);
+  for (const { name } of [...n.attributes]) if (!m.hasAttribute(name)) n.removeAttribute(name);
+  patchKids(n, m);
+}
+const isSel = (s) => (S.route === 'project' ? S.pid === s.id : wide() && S.route === 'home' && !S.filter && deckList()[deckIx()] === s);
 function sbRow(s) {
-  const sel = (S.route === 'project' && S.pid === s.id) || (wide() && S.route === 'home' && !S.filter && deckList()[S.deckIdx || 0] === s);
+  const sel = isSel(s);
   const par = parentProj(s), chat = currentChat(s);
   const sub = [par ? `in ${par.name}` : '', chat ? shortName(chat) : syncOf(s).build || ''].filter(Boolean).join(' · ');
   return `<button class="sproj wmr${sel ? ' on' : ''}${colorCls(colorOf(s))}" data-act="wm-go" data-id="${s.id}" title="${esc(s.name)}">${gIcon(s)}<span class="wm-t"><b>${esc(s.name)}</b><small>${esc(sub)}</small></span>${isMine(s) ? '<i class="sb-you">YOU</i>' : ''}${liveOf(s)?.state === 'down' ? '<i class="dot stuck" title="Down"></i>' : ''}</button>`;
@@ -2831,7 +2866,7 @@ function shelfHTML() {
 // one chip per other tier with its count; the picked chip's projects list below it with a status dot.
 const isMine = (s) => !!normDoc(s).next && syncOf(s).next_owner === 'joe';
 function wmRow(s) {
-  const sel = (S.route === 'project' && S.pid === s.id) || (wide() && S.route === 'home' && !S.filter && deckList()[S.deckIdx || 0] === s);
+  const sel = isSel(s);
   const par = parentProj(s), chat = currentChat(s);
   const sub = [par ? `in ${par.name}` : '', chat ? shortName(chat) : syncOf(s).build || ''].filter(Boolean).join(' · ');
   return `<button class="sproj wmr${sel ? ' on' : ''}${colorCls(colorOf(s))}" data-act="wm-go" data-id="${s.id}" title="${esc(s.name)}">${gIcon(s)}<span class="wm-t"><b>${esc(s.name)}</b><small>${esc(sub)}</small></span>${liveOf(s)?.state === 'down' ? '<i class="dot stuck" title="Down"></i>' : ''}</button>`;
@@ -2862,11 +2897,11 @@ function whoseMoveHTML(narrow) {
 function wmGo(id) {
   const list = deckList(), i = list.findIndex((x) => x.id === id);
   if (i < 0) { openProject(id); return; }
-  localStorage.setItem('threads.lastProj', id);
+  deckAt(id);
   if (!wide()) { openDeckSheet(id); return; }
   if (S.homeTab !== DEFAULT_SECTOR) setHomeTab(DEFAULT_SECTOR, true); // threads-47: the deck lives in the Builds tab
-  if (S.route !== 'home' || S.filter || S.view !== 'main') { S.deckIdx = i; go('home'); return; }
-  S.deckIdx = i; deckGo(i); renderSide();
+  if (S.route !== 'home' || S.filter || S.view !== 'main') { go('home'); return; }
+  deckGo(i);
 }
 function shelfPick(k) {
   const cur = S.shelf ?? localStorage.getItem('threads.shelf') ?? 'shipped';
@@ -3032,26 +3067,33 @@ function phoneMount(box) {
   box.innerHTML = '<p class="muted" style="margin-top:30px">Loading Phone…</p>';
   phoneLoading.then(go, () => { phoneLoading = null; box.innerHTML = '<p class="muted" style="margin-top:30px">Phone didn\'t load. Pull to refresh and try again.</p>'; });
 }
+function softRender() { S.soft = true; try { renderTop(); renderContent(); } finally { S.soft = false; } }
 function renderMain() {
   if (S.route !== 'phone') document.querySelectorAll('.px-sheet').forEach((n) => n.remove()); // threads-53: the Phone widget sheet
   const el = $('#content');
   if (!el) return;
   const clr = $('#msearch .clear'); if (clr) clr.hidden = !S.filter;
   if (!S.loaded) { el.innerHTML = '<p class="muted" style="text-align:center;margin-top:40px">Loading…</p>'; return; }
-  if (S.view === 'detail') return renderDetail(el);
+  if (S.view === 'detail') { el._html = ''; return renderDetail(el); }
   S.homeIds = null;
   const s = S.route === 'project' ? secById(S.pid) : null;
-  if (S.filter) el.innerHTML = searchHTML();
-  else if (s && !s.is_inbox) el.innerHTML = projectHTML(s);
-  else if (S.route === 'triage') el.innerHTML = triageHTML();
-  else if (S.route === 'guide') el.innerHTML = guideHTML();
-  else if (S.route === 'phone') { el.innerHTML = '<div class="page" id="phone-page"></div>'; phoneMount(el.querySelector('#phone-page')); }
-  else if (S.route === 'group' && secById(S.gid)) el.innerHTML = sysPageHTML(secById(S.gid));
-  else if (S.route === 'archive') el.innerHTML = archiveHTML();
-  else if (S.route === 'shipped') el.innerHTML = shippedHTML();
-  else if (S.route === 'shelf') el.innerHTML = shelfHTML();
-  else if (S.route === 'projects' && !wide()) el.innerHTML = projectsHTML();
-  else el.innerHTML = homeHTML();
+  let html;
+  if (S.filter) html = searchHTML();
+  else if (s && !s.is_inbox) html = projectHTML(s);
+  else if (S.route === 'triage') html = triageHTML();
+  else if (S.route === 'guide') html = guideHTML();
+  else if (S.route === 'phone') html = '<div class="page" id="phone-page"></div>';
+  else if (S.route === 'group' && secById(S.gid)) html = sysPageHTML(secById(S.gid));
+  else if (S.route === 'archive') html = archiveHTML();
+  else if (S.route === 'shipped') html = shippedHTML();
+  else if (S.route === 'shelf') html = shelfHTML();
+  else if (S.route === 'projects' && !wide()) html = projectsHTML();
+  else html = homeHTML();
+  // threads-69: a background refresh (coming back to the app, docs, live check) leaves the page alone when nothing on it changed
+  const same = html.replace(/<img class="aimg"[^>]*>| has-img now/g, ''); // icons update themselves
+  if (S.soft && el._html === same && el.querySelector('.page')) return;
+  el.innerHTML = html; el._html = same;
+  if (S.route === 'phone' && !S.filter && !s) phoneMount(el.querySelector('#phone-page'));
   if (el.querySelector('.deck')) deckWire(el);
   const bb = S.filter ? '' : backBtn(); // threads-35
   if (bb) el.querySelector('.page')?.insertAdjacentHTML('afterbegin', bb);
@@ -3175,16 +3217,24 @@ function prow(s, depth, tierBtn) {
 // ---------- Home deck (threads-38): one swipeable card per Building project ----------
 // Order: pinned (Building Now pin), then projects a build chat touched in the last 12h, then the project you opened last,
 // then the Building order. Sub-projects follow their parent. Icons on top jump to a card.
+// threads-69: a fixed order (your saved order, pinned first, sub-projects under their parent). It used to put the project you
+// opened last, and anything built in the last 12h, at the top, so the list moved every time you clicked something.
 function deckList() {
-  const rows = nestedIn('building').map(([s]) => s), last = localStorage.getItem('threads.lastProj');
+  const rows = nestedIn('building').map(([s]) => s);
   const roots = [];
   for (const s of rows) { const r = rootProj(s); if (!roots.includes(r)) roots.push(r); }
-  const score = (r) => { const fam = [r, ...allSubs(r)]; return fam.some((x) => docOf(x).now_pin) ? 0 : fam.some(nowAuto) ? 1 : fam.some((x) => x.id === last) ? 2 : 3; };
-  const ordered = roots.slice().sort((a, b) => score(a) - score(b) || roots.indexOf(a) - roots.indexOf(b));
+  const pin = (r) => ([r, ...allSubs(r)].some((x) => docOf(x).now_pin) ? 0 : 1);
+  const ordered = roots.slice().sort((a, b) => pin(a) - pin(b) || roots.indexOf(a) - roots.indexOf(b));
   const out = [];
   for (const r of ordered) for (const s of rows) if (rootProj(s) === r) out.push(s);
   return out;
 }
+// The project showing on Home, by id, so it stays put when the list changes. Starts on the last one you opened.
+function deckIx(list = deckList()) {
+  const id = S.deckId || localStorage.getItem('threads.lastProj');
+  return Math.max(0, list.findIndex((x) => x.id === id));
+}
+function deckAt(id) { S.deckId = id; localStorage.setItem('threads.lastProj', id); }
 const DECK_DOCS = ['scope', 'log', 'carryover'];
 function deckCard(s, inSheet) {
   const d = normDoc(s), sy = syncOf(s), cur = currentChat(s), app = projLink(s, 'live'), par = parentProj(s), lv = liveOf(s);
@@ -3344,7 +3394,7 @@ function openCopyPick() {
     <div class="ios-group">${sectors().map((x) => `<button class="ios-row" data-act="ai-copy" data-k="sector" data-id="${esc(x.id)}"><span class="ios-ic" style="background:var(--field)">${esc(x.icon || '🗂️')}</span><span class="ios-t"><b>${esc(x.name)}</b></span>${ICON.chev}</button>`).join('')}</div>`);
 }
 function deckHTML(pre = '') {
-  const list = deckList(), ix = Math.min(S.deckIdx || 0, Math.max(0, list.length - 1));
+  const list = deckList(), ix = deckIx(list);
   if (!wide()) return `<div class="page deckpage narrow">${pre}
 
     ${whoseMoveHTML(true)}</div>`;
@@ -3359,23 +3409,27 @@ function deckWire(root) {
   const deck = root.querySelector('.deck');
   if (!deck) return;
   const cards = [...deck.children], ics = [...root.querySelectorAll('.dk-dt')], pos = root.querySelector('#dk-pos');
-  const ix = Math.min(S.deckIdx || 0, cards.length - 1);
+  const ix = Math.max(0, cards.findIndex((c) => c.dataset.id === deckList()[deckIx()]?.id));
+  let at = ix;
   if (ix > 0) deck.scrollLeft = cards[ix].offsetLeft - deck.offsetLeft;
   let raf = 0;
   deck.addEventListener('scroll', () => {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
       const x = deck.scrollLeft, i = cards.reduce((b, c, k) => Math.abs(c.offsetLeft - deck.offsetLeft - x) < Math.abs(cards[b].offsetLeft - deck.offsetLeft - x) ? k : b, 0);
-      if (i === S.deckIdx) return;
-      S.deckIdx = i; ics.forEach((b, k) => b.classList.toggle('on', k === i)); if (pos) pos.textContent = `${i + 1} of ${cards.length}`;
+      if (i === at) return;
+      at = i; deckAt(cards[i].dataset.id); ics.forEach((b, k) => b.classList.toggle('on', k === i)); if (pos) pos.textContent = `${i + 1} of ${cards.length}`;
       $$('#side .sproj.wmr').forEach((b) => b.classList.toggle('on', b.dataset.id === cards[i].dataset.id));
     });
   }, { passive: true });
 }
+// threads-69: a click goes straight to the project. It used to scroll past every card in between, lighting up each row on the way.
 function deckGo(i) {
   const deck = $('.deck'); if (!deck) return;
   const c = deck.children[+i]; if (!c) return;
-  deck.scrollTo({ left: c.offsetLeft - deck.offsetLeft, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  deck.scrollTo({ left: c.offsetLeft - deck.offsetLeft, behavior: 'instant' });
+  c.classList.remove('dk-in'); void c.offsetWidth; c.classList.add('dk-in');
+  $$('#side .sproj.wmr').forEach((b) => b.classList.toggle('on', b.dataset.id === c.dataset.id));
 }
 function openDeckSheet(id) { const s = secById(id); if (s) openSheet(`<div class="dk-sheet">${deckCard(s, true)}</div>`); }
 // The deck remembers the project you open (Continue or More) so it comes first next time.
