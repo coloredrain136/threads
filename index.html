@@ -182,6 +182,7 @@ body.v-detail .main{padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
 .gicon,.hw-ic{position:relative;overflow:hidden}
 .gicon .aimg,.hw-ic .aimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;background:var(--card,#111);opacity:0;transition:opacity .2s}
 .gicon.now > .aimg{transition:none}
+.q-fin{margin-top:10px}.q-fin summary{font-size:13px;font-weight:650;color:var(--ink-3);cursor:pointer}.q-fin .plan-l{display:flex;gap:8px;align-items:center;min-width:0}.q-fin .linkbtn{white-space:nowrap}
 .has-img > .aimg{opacity:1} /* threads-56: invisible while it tries, so the emoji shows instead of iOS's broken-image ? */
 .gicon.has-img,.hw-ic.has-img{background:none!important;box-shadow:none}
 .ic-l{font-weight:700;font-size:.85em;opacity:.8}
@@ -1299,7 +1300,7 @@ body.rail .wm-t,body.rail .wm-h,body.rail .wm-shelf,body.rail .wm-empty{display:
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-70'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-71'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -2360,6 +2361,13 @@ function queueDone(id) {
   setDoc(s, { plans: before.filter((p) => !p.queued), queue_used: { at: nowISO(), n, build: '', by: 'joe' } }, true);
   toastUndo(`Marked ${n} change${n === 1 ? '' : 's'} done`, () => setDoc(s, { plans: before }, true));
 }
+// threads-71: a chat checked it off by mistake: put it back where it was (queue or Plans).
+function queueBack(id, pid) {
+  const s = secById(id), x = (docOf(s).queue_done || []).find((p) => String(p.id) === String(pid)); if (!x) return;
+  const plans = allPlansOf(s).filter((p) => String(p.id) !== String(pid));
+  setDoc(s, { plans: [...plans, { id: x.id, text: x.text, added: x.added, for: '', from: '', ...(x.queued ? { queued: true } : {}) }], queue_done: docOf(s).queue_done.filter((p) => p !== x) }, true);
+  toast(x.queued ? 'Back in the queue' : 'Back in Plans');
+}
 function queueSnooze(id) { const s = secById(id); if (!s) return; setDoc(s, { queue_snooze: new Date(Date.now() + 3 * 864e5).toISOString() }, true); toast('Asking again in 3 days'); }
 // Home queue check: changes sent to an AI over a day ago, or queued and never sent for a week, still sitting in the queue.
 const QCHK_SENT = 864e5, QCHK_IDLE = 7 * 864e5;
@@ -2378,7 +2386,7 @@ function queueChecks() {
 function queueCheckHTML() {
   const list = queueChecks(); if (!list.length) return '';
   return `<section class="qchk glass"><div class="qchk-h">📝 Change Queue Check</div>${list.map(({ s, kind, n, at }) => `<div class="qchk-r">
-    ${gIcon(s, 'sm')}<div class="qchk-t"><b>${esc(s.name)}</b><small class="muted">${kind === 'sent' ? `You sent ${n} queued change${n === 1 ? '' : 's'} to an AI ${esc(ago(at))}. Did ${n === 1 ? 'it' : 'they'} get done?` : `${n} change${n === 1 ? '' : 's'} queued ${esc(ago(at))} and never sent. Still want ${n === 1 ? 'it' : 'them'}?`}</small></div>
+    ${gIcon(s, 'sm')}<div class="qchk-t"><b>${esc(s.name)}</b><small class="muted">${kind === 'sent' ? `${n} queued change${n === 1 ? ' was' : 's were'} picked up ${esc(ago(at))}. Did ${n === 1 ? 'it' : 'they'} get done?` : `${n} change${n === 1 ? '' : 's'} queued ${esc(ago(at))} and never sent. Still want ${n === 1 ? 'it' : 'them'}?`}</small></div>
     <div class="qchk-b">${kind === 'sent' ? `<button class="act pri" data-act="q-done" data-id="${s.id}">${ICON.check}Yes, Done</button>` : `<button class="act pri" data-act="proj" data-id="${s.id}">Open</button>`}<button class="act" data-act="q-snooze" data-id="${s.id}">Not Yet</button></div></div>`).join('')}</section>`;
 }
 function queueClear(id) {
@@ -3810,16 +3818,18 @@ function projectHTML(s) {
 }
 function queueTile(s) {
   const qs = queuedOf(s), SR = window.SpeechRecognition || window.webkitSpeechRecognition, used = docOf(s).queue_used, id = s.id;
-  const row = (x, i) => `<div class="plan one q-row"><span class="q-n">${i + 1}</span><button class="plan-l" data-act="q-edit" data-id="${id}" data-pid="${esc(x.id)}" title="Edit"><span>${esc(clip(strip(x.text), 90))}</span>${S.qpCount[x.id] ? `<i class="qp-n">📷 ${S.qpCount[x.id]}</i>` : ''}${x.sent_at ? '<i class="qp-n">Sent</i>' : ''}</button>${i ? `<button class="q-up" data-act="q-up" data-id="${id}" data-pid="${esc(x.id)}" aria-label="Move up" title="Move up">↑</button>` : ''}<button class="ymck" data-act="plan-done" data-id="${id}" data-pid="${esc(x.id)}" title="Remove" aria-label="Remove change">${ICON.x}</button></div>`;
+  const row = (x, i) => `<div class="plan one q-row"><span class="q-n">${i + 1}</span><button class="plan-l" data-act="q-edit" data-id="${id}" data-pid="${esc(x.id)}" title="Edit"><span>${esc(clip(strip(x.text), 90))}</span>${S.qpCount[x.id] ? `<i class="qp-n">📷 ${S.qpCount[x.id]}</i>` : ''}${x.sent_at ? `<i class="qp-n">${x.sent_to ? `In ${esc(shortName({ name: x.sent_to }))}` : 'Sent'}</i>` : ''}</button>${i ? `<button class="q-up" data-act="q-up" data-id="${id}" data-pid="${esc(x.id)}" aria-label="Move up" title="Move up">↑</button>` : ''}<button class="ymck" data-act="plan-done" data-id="${id}" data-pid="${esc(x.id)}" title="Remove" aria-label="Remove change">${ICON.x}</button></div>`;
   const body = `<div class="q-add"><textarea class="inp q-box" id="q-text-${id}" data-qdraft="${id}" rows="2" maxlength="4000" placeholder="${SR ? 'Type or tap the mic: ' : ''}a change for the next build…">${esc(S.qDraft[id] || '')}</textarea>
     <div class="q-btns"><button class="act q-cam" data-act="qp-add" data-key="draft-${id}" aria-label="Add screenshots">📷${S.qpCount[`draft-${id}`] ? ` ${S.qpCount[`draft-${id}`]}` : ''}</button>${SR ? `<button class="act q-mic mic-btn" data-act="mic" data-target="q-text-${id}" data-idle="Mic" aria-label="Dictate a change"><span class="mic-dot"></span><b>Mic</b></button>` : ''}<button class="act pri" data-act="q-add" data-id="${id}">${ICON.plus}Queue It</button></div></div>
     ${qs.length ? `<div class="plan-list q-list">${qs.map(row).join('')}</div>
-    ${qs.some((p) => p.sent_at) ? `<p class="muted small" style="margin-top:6px">Sent to an AI ${esc(ago(qs.filter((p) => p.sent_at).map((p) => p.sent_at).sort().pop()))}. Built them? <button class="linkbtn" data-act="q-done" data-id="${id}">Mark Done</button></p>` : ''}
+    ${qs.some((p) => p.sent_at) ? `<p class="muted small" style="margin-top:6px">${qs.some((p) => p.sent_to) ? 'Picked up by a chat' : 'Sent to an AI'} ${esc(ago(qs.filter((p) => p.sent_at).map((p) => p.sent_at).sort().pop()))}. Built them? <button class="linkbtn" data-act="q-done" data-id="${id}">Mark Done</button></p>` : ''}
     <div class="foot-a q-foot"><button class="act" data-act="q-clear" data-id="${id}">Clear Queue</button><button class="act" data-act="q-copy" data-id="${id}" style="margin-left:auto">${ICON.copy}Copy as Prompt</button>${navigator.share ? `<button class="act pri" data-act="q-share" data-id="${id}">${ICON.go}Share${qs.some((p) => S.qpCount[p.id]) ? ' with Screenshots' : ''}</button>` : ''}</div>
     ${qs.some((p) => S.qpCount[p.id]) ? '<p class="muted small">Screenshots stay on this device. Share sends them with the prompt (pick Claude in the share sheet).</p>' : ''}`
       : `<p class="muted small">${used?.at ? `Last batch of ${used.n} used${used.build ? ` in ${esc(used.build)}` : ''} ${esc(ago(used.at))}.` : 'Nothing queued. Changes stay here until a build chat uses them.'}</p>`}`;
+  const fin = (docOf(s).queue_done || []).slice(0, 8);
+  const done = fin.length ? `<details class="q-fin" data-det="qfin-${id}"${S.openDet?.has?.(`qfin-${id}`) ? ' open' : ''}><summary>Checked Off (${fin.length})</summary>${fin.map((x) => `<div class="plan one"><span class="plan-l"><span>${esc(clip(strip(x.text), 80))}</span><i class="qp-n">${esc(x.build || ago(x.at))}</i></span><button class="linkbtn" data-act="q-back" data-id="${id}" data-pid="${esc(x.id)}">Put Back</button></div>`).join('')}</details>` : '';
   if (!S.qpSeen?.[id]) { (S.qpSeen ||= {})[id] = 1; setTimeout(() => qpRefresh(s), 0); }
-  return tile('queue', 'Change Queue', body, qs.length ? `<small class="muted">${qs.length}</small>` : '', ' t-wide');
+  return tile('queue', 'Change Queue', body + done, qs.length ? `<small class="muted">${qs.length}</small>` : '', ' t-wide');
 }
 function openPlanView(id, pid) {
   const s = secById(id), x = s && plansOf(s).find((p) => String(p.id) === String(pid)); if (!x) return;
@@ -5409,6 +5419,7 @@ const A = {
   'q-clear': (el) => queueClear(el.dataset.id),
   'q-share': (el) => queueShare(el.dataset.id),
   'q-done': (el) => queueDone(el.dataset.id),
+  'q-back': (el) => queueBack(el.dataset.id, el.dataset.pid),
   'q-snooze': (el) => queueSnooze(el.dataset.id),
   'qp-add': (el) => qpPick(el.dataset.key),
   'qp-del': (el) => qpDel(el.dataset.key, el.dataset.i),

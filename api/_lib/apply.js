@@ -355,7 +355,8 @@ export async function buildingNames() {
     .sort((a, b) => String(docOf(b).sync?.build_at || docOf(b).updated_at || '').localeCompare(String(docOf(a).sync?.build_at || docOf(a).updated_at || ''))).map((s) => s.name);
 }
 
-// Change Queue (threads-58): a build chat that built the queued changes clears them (all, or the ids it built).
+// Change Queue (threads-58): a chat that built the queued changes clears them (all, or the ids it built).
+// threads-71: saved plans can be checked off the same way, but only by id. Everything cleared is kept in queue_done.
 export async function clearQueue({ project, ids, build } = {}) {
   if (!project) throw bad('project is required.');
   const { sections } = await loadAll();
@@ -363,14 +364,38 @@ export async function clearQueue({ project, ids, build } = {}) {
   const s = findProject(projects, project);
   if (!s) return { error: `No project called "${project}". Projects: ${projects.map((x) => x.name).join(', ')}` };
   const d = { ...docOf(s) }, plans = Array.isArray(d.plans) ? d.plans : [];
-  const want = Array.isArray(ids) && ids.length ? new Set(ids.map(String)) : null;
-  const gone = plans.filter((p) => p.queued && (!want || want.has(String(p.id))));
-  if (!gone.length) return { ok: true, project: s.name, cleared: 0, left: plans.filter((p) => p.queued).length };
+  const want = Array.isArray(ids) ? new Set(ids.map(String)) : null; // an empty list clears nothing
+  const gone = plans.filter((p) => (want ? want.has(String(p.id)) : p.queued));
+  const left = (l) => ({ left_queued: l.filter((p) => p.queued).length, left_plans: l.filter((p) => !p.queued).length });
+  if (!gone.length) return { ok: true, project: s.name, cleared: 0, ...left(plans) };
+  const at = nowISO(), used = gone.filter((p) => p.queued).length;
   d.plans = plans.filter((p) => !gone.includes(p));
-  d.queue_used = { at: nowISO(), n: gone.length, build: str(build, 60), by: 'claude' };
-  d.updated_at = nowISO();
+  d.queue_done = [...gone.map((p) => ({ id: p.id, text: p.text, added: p.added, at, build: str(build, 60), ...(p.queued ? { queued: true } : {}) })), ...(Array.isArray(d.queue_done) ? d.queue_done : [])].slice(0, 30);
+  if (used) d.queue_used = { at, n: used, build: str(build, 60), by: 'claude' };
+  d.updated_at = at;
   await q(db().from(T.sections).update({ doc: cleanDoc(d) }).eq('id', s.id));
-  return { ok: true, project: s.name, cleared: gone.length, items: gone.map((p) => p.text), left: d.plans.filter((p) => p.queued).length };
+  return { ok: true, project: s.name, cleared: gone.length, items: gone.map((p) => p.text), ...left(d.plans) };
+}
+
+// threads-71: what's waiting on a project, handed to every chat that touches it so nothing sits there unseen.
+export const waitingOf = (d) => ({
+  queued_changes: (d.plans || []).filter((p) => p.queued).map((p) => ({ id: p.id, text: p.text, added: p.added, ...(p.sent_to ? { picked_up_by: p.sent_to } : {}) })),
+  plans: (d.plans || []).filter((p) => !p.queued).map((p) => ({ id: p.id, text: p.text, for: p.for, added: p.added })),
+});
+export const WAITING_NOTE = 'CHECK THIS BEFORE NEW WORK. queued_changes: tell Joe what is queued in one short line, then add them to this chat\'s scope (scope chat) or to the current build (build chat) unless he says otherwise; if one is garbled or unclear, ask him about that one. plans: ideas for later; name the ones that fit what he is asking for and offer to include them. When an item has shipped (or, in a scope chat, is written into the scope doc), or Joe drops it, call threads_clear_queue with its id so it never sits here twice.';
+// A chat started on this project: mark its queue as picked up by that chat, and return what's waiting.
+export async function pickUp(project, chat) {
+  const { sections } = await loadAll();
+  const s = findProject(sections.filter((x) => !x.parent_id && !x.is_inbox && !sysOf(x)), project);
+  if (!s) return null;
+  const d = { ...docOf(s) }, name = str(chat, 80);
+  if (name && (d.plans || []).some((p) => p.queued && p.sent_to !== name)) {
+    const at = nowISO();
+    d.plans = d.plans.map((p) => (p.queued && p.sent_to !== name ? { ...p, sent_at: at, sent_to: name } : p));
+    await q(db().from(T.sections).update({ doc: cleanDoc(d) }).eq('id', s.id));
+  }
+  const w = waitingOf(d);
+  return w.queued_changes.length || w.plans.length ? w : null;
 }
 
 // Move a project to another tier (threads-34). Only when Joe asked or confirmed in the chat (the connector says so).
@@ -408,7 +433,7 @@ export async function status(projectName) {
   if (projectName && !one) return { error: `No project called "${projectName}". Projects: ${projects.map((s) => s.name).join(', ')}` };
   if (one) {
     const d = docOf(one), ids = new Set([one.id, ...sections.filter((s) => s.parent_id === one.id).map((s) => s.id)]);
-    return { ...brief(one), plans: (d.plans || []).filter((p) => !p.queued).map((p) => ({ text: p.text, for: p.for, added: p.added })), queued_changes: (d.plans || []).filter((p) => p.queued).map((p) => ({ id: p.id, text: p.text, added: p.added })), ...(d.timeline?.length ? { timeline: d.timeline } : {}), ...(d.now_pin ? { building_now: 'pinned' } : {}), links: d.links || [], recent_builds: (d.sync?.builds || []).slice(0, 10),
+    return { ...brief(one), ...waitingOf(d), ...((d.plans || []).length ? { waiting_note: WAITING_NOTE } : {}), ...(d.timeline?.length ? { timeline: d.timeline } : {}), ...(d.now_pin ? { building_now: 'pinned' } : {}), links: d.links || [], recent_builds: (d.sync?.builds || []).slice(0, 10),
       chats: chats.filter((c) => ids.has(c.section_id) && !c.archived_at).map((c) => ({ title: c.name, link: c.chat_uuid ? `https://claude.ai/chat/${c.chat_uuid}` : c.url })),
       stack: (d.tools || []).map((t) => t.name), env_names: (d.env || []).map((e) => e.name) };
   }

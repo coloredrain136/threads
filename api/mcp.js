@@ -3,7 +3,7 @@
 // The key in the URL is the password. Wrong or missing key → 404, so the endpoint stays hidden.
 // It only touches Threads' own tables, and every write goes through the same secret stripping as the app.
 import { safeEqual, body } from './_lib/auth.js';
-import { applySync, status, savePlan, moveTier, clearQueue } from './_lib/apply.js';
+import { applySync, status, savePlan, moveTier, clearQueue, pickUp, WAITING_NOTE } from './_lib/apply.js';
 import { syncDocs } from './_lib/docs.js';
 import { getRegistry, getContext, writeUpdate, logSession } from './_lib/hub.js';
 import { APP_VERSION } from './_lib/version.js';
@@ -18,7 +18,8 @@ const INSTRUCTIONS = `Threads is Joe's dashboard for his Builds projects. Keep i
 - Sub-projects: a project can sit under a parent project (two levels at most: Build Screen is under Phone Setup; Pocket and Remember This are under Build Screen). If a sync finds a project or chat that looks like it belongs under another project, ask Joe which project is the parent and recommend one; only after he confirms, send "parent" (the parent's slug) on that project.
 - Inbox: in a sync, a chat you're sure about gets "project" (or "folder": general / ideas / shortcuts) and is filed automatically. A chat you're unsure about gets "home" (a project name or folder) plus a short "home_why", so Joe can file it with one tap in Threads → Inbox. Only the naming is left to Joe.
 - When Joe brings up an idea for a project outside that project's current build chat, ask whether he's working on it now or saving it for later. For later, save it with threads_save_plan (it lands in the project's Plans and goes into the next build chat's handoff).
-- Change Queue (threads-58): a project can have queued changes (Joe types or dictates them on its page; threads_get_context and threads_status return them as queued_changes). In that project's build chat, build them unless Joe says otherwise; once they've shipped, call threads_clear_queue with the project and the ids you built. Never clear changes you didn't build.
+- QUEUE FIRST (threads-71): whenever Joe starts or continues work on any of his apps (North, Drift, Ladder, any project; scope chat, build chat or a quick "I want to change X"), in any Claude project, look at what's waiting on it BEFORE anything else: threads_get_context with the project, which returns queued_changes and plans with ids. Tell him in one short line what's queued, then add the queued changes to the scope or the current build unless he says otherwise. Ask only about ones that are garbled or unclear. Mention saved plans that fit. Then claim the chat with threads_update_project (current_chat); its reply repeats what's waiting.
+- Clear what's handled, every time: once an item has shipped (in a scope chat: once it's in the scope doc), or Joe drops it, call threads_clear_queue with its id (works for queued changes and plans). Never clear something that wasn't handled. Before you say a build is done, check nothing you built is still listed.
 - Threads Hub (threads-42): Threads is Joe's one brain across sectors (Builds, Liftoff, Personal, Money). Before working, pull context with threads_get_context (a project, or a sector). If a project has AI updates waiting, pick them up first. When another AI's work (or yours outside a Builds build chat) finishes something on a project, save it with threads_write_update. Log each working session once with threads_log_session (write_update already logs one, so don't do both for the same work). threads_get_registry lists the sectors, their Claude project instructions and their projects.
 Never send passwords, API keys, tokens or env var values. Env vars are names only.`;
 
@@ -85,12 +86,12 @@ const TOOLS = [
   },
   {
     name: 'threads_clear_queue',
-    title: 'Clear Used Changes from the Change Queue',
-    description: 'Remove queued changes from a project\'s Change Queue once a build chat has built and shipped them. Pass the ids from queued_changes (threads_get_context / threads_status) for just the ones you built; leave ids out only when you built every one. Threads shows Joe "Used in <build>".',
+    title: 'Check Off Queued Changes and Plans',
+    description: 'Check off queued changes and saved plans once they are handled: shipped in a build, written into the scope doc in a scope chat, or dropped by Joe. Pass the ids from queued_changes and plans (threads_get_context / threads_status). Leaving ids out clears every queued change and no plans. Joe can put any of them back in Threads.',
     inputSchema: { type: 'object', required: ['project'], properties: {
-      project: s('Project name or slug.'), ids: { type: 'array', items: { type: 'string' }, description: 'Optional: ids of the queued changes you built. Leave out to clear all of them.' },
-      build: s('Optional: the build that used them, e.g. "threads-58".') } },
-    annotations: { title: 'Clear Used Changes from the Change Queue', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      project: s('Project name or slug.'), ids: { type: 'array', items: { type: 'string' }, description: 'Ids of the queued changes and plans that were handled. Leave out to clear every queued change (never plans).' },
+      build: s('Optional: what used them, e.g. "threads-58" or "North - Scope".') } },
+    annotations: { title: 'Check Off Queued Changes and Plans', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'threads_sync_docs',
@@ -116,7 +117,7 @@ const TOOLS = [
   {
     name: 'threads_get_context',
     title: 'Get Context from Threads',
-    description: 'Get the context to work with before helping Joe: pass a sector (Builds, Liftoff, Personal, Money, or an old name) for its context doc, rules and projects; or a project (name, slug or old name) for its status, plans, doc paths, waiting AI updates and its sector\'s context doc. Read-only. Call it at the start of a session.',
+    description: 'Get the context to work with before helping Joe: pass a sector (Builds, Liftoff, Personal, Money, or an old name) for its context doc, rules and projects; or a project (name, slug or old name) for its status, queued changes, plans, doc paths, waiting AI updates and its sector\'s context doc. Read-only. Call it with the project before starting any work on one of Joe\'s apps: queued changes come first.',
     inputSchema: { type: 'object', properties: { sector: s('Sector name or id, e.g. "Money".'), project: s('Project name or slug, e.g. "Ledger". Takes priority over sector.') } },
     annotations: { title: 'Get Context from Threads', readOnlyHint: true, openWorldHint: false },
   },
@@ -159,7 +160,7 @@ async function callTool(name, args = {}) {
   if (name === 'threads_sync_docs') return text({ ...(await syncDocs(args)), note: 'Docs are in Threads (More → Docs, and each project page). Tell Joe in one line.' });
   if (name === 'threads_clear_queue') {
     const r = await clearQueue(args);
-    return text(r.error ? r.error : { ...r, note: r.cleared ? `Cleared ${r.cleared} queued change${r.cleared === 1 ? '' : 's'} from ${r.project}. Tell Joe in one line.` : 'Nothing to clear.' }, !!r.error);
+    return text(r.error ? r.error : { ...r, note: r.cleared ? `Checked off ${r.cleared} item${r.cleared === 1 ? '' : 's'} on ${r.project}. Tell Joe in one line.` : 'Nothing to clear.' }, !!r.error);
   }
   if (name === 'threads_save_plan') {
     const r = await savePlan(args);
@@ -182,6 +183,9 @@ async function callTool(name, args = {}) {
       if (m.error) return text({ ok: true, ...r, tier_error: m.error }, false);
       return text({ ok: true, ...r, tier: m, note: m.unchanged ? `${m.project} is already in that tier.` : `Moved ${m.project} from ${m.from} to ${m.to}. Tell Joe in one line; Threads shows him an Undo.` });
     }
+    // threads-71: every update hands back what's still waiting, so a chat can't miss the queue.
+    const w = await pickUp(p.slug || p.name, args.current_chat);
+    if (w && (args.current_chat || w.queued_changes.length)) return text({ ok: true, ...r, waiting: w, note: WAITING_NOTE });
     return text({ ok: true, ...r });
   }
   return text(`Unknown tool: ${name}`, true);
