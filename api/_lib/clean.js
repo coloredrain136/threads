@@ -54,7 +54,7 @@ export function cleanDoc(d) {
   }
   if ('live_ignore' in d) o.live_ignore = str(d.live_ignore, 60); // Ignore a Version Mismatch until the live version changes (threads-28)
   // Plans (threads-27): ideas saved for a project's next build chat. Text only.
-  if ('plans' in d) o.plans = list(d.plans, 50).map((x) => ({ id: str(x?.id, 40), text: str(x?.text, x?.queued ? 4000 : 500), added: iso(x?.added) || null, ...(iso(x?.sent_at) ? { sent_at: iso(x.sent_at) } : {}), ...(x?.sent_to ? { sent_to: str(x.sent_to, 80) } : {}),
+  if ('plans' in d) o.plans = list(d.plans, 50).map((x) => ({ id: str(x?.id, 40), text: str(x?.text, 4000), added: iso(x?.added) || null, ...(iso(x?.sent_at) ? { sent_at: iso(x.sent_at) } : {}), ...(x?.sent_to ? { sent_to: str(x.sent_to, 80) } : {}),
     for: str(x?.for, 80), from: /^https:\/\/claude\.ai\/chat\/[0-9a-f-]{36}$/i.test(str(x?.from, 80)) ? str(x.from, 80) : '',
     ...(x?.queued ? { queued: true } : {}) })).filter((x) => x.id && x.text); // queued (threads-58): a Change Queue item
   // threads-71: queued changes and plans a chat checked off, kept so they can be put back.
