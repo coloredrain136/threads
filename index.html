@@ -1330,8 +1330,11 @@ html[data-pose="closed-land"] .duo-pill .tb.on,html[data-pose="open-port"] .duo-
 /* open upright: project icons beside the clock, the project full size, the menu in a row by your right thumb */
 html[data-pose="open-port"]{--strip:22px}
 html[data-pose="open-port"] #app.authed,html[data-pose="open-port"] body.full #app.authed{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
-html[data-pose="open-port"] .side,html[data-pose="open-port"] body.full .side{display:flex;border:0;padding:24px 0 10px;overflow:visible;height:auto;margin-right:max(130px,16vw)}
-html[data-pose="open-port"] .side .hm-h,html[data-pose="open-port"] .side .hm-all,html[data-pose="open-port"] .side .hr-t{display:none}
+html[data-pose="open-port"] .side,html[data-pose="open-port"] body.full .side{display:flex;border:0;padding:0 0 8px;overflow:visible;height:auto}
+/* threads-76: iOS keeps every tap in the clock's row (the top safe area) for itself, so only the title goes there. Nothing tappable above --sat. */
+html[data-pose="open-port"] .side .hm-h{height:max(var(--sat),78px);min-height:0;margin:0 max(130px,16vw) 0 0;padding:14px 22px 0;align-items:center}
+html[data-pose="open-port"] .sheet{max-height:calc(var(--app-h,100dvh) - var(--gap) - max(var(--sat),78px) - 60px)}
+html[data-pose="open-port"] .side .hm-all,html[data-pose="open-port"] .side .hr-t{display:none}
 html[data-pose="open-port"] .side .hm-list{flex-direction:row;gap:12px;padding:5px 22px;overflow:auto hidden;scrollbar-width:none;flex:none}
 html[data-pose="open-port"] .side .hm-list::-webkit-scrollbar{display:none}
 html[data-pose="open-port"] .side .hr{width:48px;min-width:48px;height:48px;min-height:48px;padding:0;flex:none;justify-content:center;border-radius:14px;background:none;position:relative}
@@ -1339,7 +1342,7 @@ html[data-pose="open-port"] .side .hr .gicon{width:48px;height:48px;min-width:48
 html[data-pose="open-port"] .side .hr:not(.on) .gicon{opacity:.72}
 html[data-pose="open-port"] .side .hr.on .gicon{box-shadow:0 0 0 2.5px var(--night),0 0 0 5px var(--c)}
 html[data-pose="open-port"] .side .hr.down::after{content:'';position:absolute;right:-3px;top:-3px;width:13px;height:13px;border-radius:50%;background:var(--danger);border:2.5px solid var(--night)}
-html[data-pose="open-port"] .main,html[data-pose="open-port"] body.full .main{padding:20px 22px 24px}
+html[data-pose="open-port"] .main,html[data-pose="open-port"] body.full .main{padding:16px 22px 24px}
 html[data-pose="open-port"] .big30{display:flex}html[data-pose="open-port"] .pg{gap:20px}html[data-pose="open-port"] .pg-m{margin-top:4px}
 html[data-pose="open-port"] .pg-h h1{font-size:50px}html[data-pose="open-port"] .ver b{font-size:76px}
 html[data-pose="open-port"] .tabbar,html[data-pose="open-port"] body.v-detail .tabbar{position:relative;inset:auto;width:auto;justify-self:end;padding:8px 18px calc(var(--low) + 6px)}
@@ -1382,7 +1385,7 @@ html[data-left][data-pose^="closed"] .pg-h .icon-btn:first-child{margin-left:0}
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-75'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-76'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
