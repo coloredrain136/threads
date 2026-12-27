@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="Threads">
 <title>Threads</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icon-180.png">
-<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png?v=75">
+<link rel="icon" type="image/png" href="/icon-192.png?v=75">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <style>
 :root{
@@ -1150,7 +1150,7 @@ html[data-pose="open-port"] .side-tog{display:none}
 html[data-split]:not([data-duo]) .tabbar{display:none}
 .tb{font-size:13px;font-weight:600;color:var(--ink-3)}
 .tb.on,.tb.hover{color:var(--ink)}
-html[data-duo] .tabbar,html[data-duo] body.v-detail .tabbar{display:block;left:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px);right:max(6px,calc((var(--sar) - var(--duo-rail)) / 2));width:var(--duo-rail);padding:0;background:none;border:0}
+html[data-duo] .tabbar,html[data-duo] body.v-detail .tabbar{position:absolute;display:block;left:auto;top:auto;bottom:calc(var(--low) + 12px);right:max(6px,calc((var(--sar) - var(--duo-rail)) / 2));width:var(--duo-rail);padding:0;background:none;border:0}
 .duo-pill{position:relative;display:grid;gap:4px}
 .duo-pill .tb{height:58px;padding:0;align-content:center;gap:3px;z-index:1;transition:color .2s;touch-action:none}
 .duo-glass{position:absolute;left:0;right:0;top:0;height:0;border-radius:16px;background:var(--field);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(.3,1.25,.45,1),opacity .2s}
@@ -1285,6 +1285,90 @@ html[data-split]:not([data-duo]) body.has-panel .main{padding-right:calc(min(440
 .pg-chats .sec{background:none!important;border:0;padding:0}.pg-chats .sec-h{padding-left:0;padding-right:0}
 .pg-chats .chat-list{padding-left:0;padding-right:0}.chat{border:0!important;box-shadow:none!important;background:var(--field)!important;border-radius:12px}.chat::before{display:none}
 .nm-t,.ymck{min-height:24px}
+/* ---------- threads-75 ---------- */
+.gicon > svg{width:56%;height:56%}
+.emo svg{width:22px;height:22px}.emo.on{border-color:var(--ink)}
+/* the version, big */
+.vr{display:flex;align-items:flex-end;gap:18px;min-width:0}.vr-r{flex:1;min-width:0}
+.ver{flex:none;display:grid;color:var(--c)}
+.ver small{font-size:14px;font-weight:600;line-height:1;color:var(--ink-3)}
+.ver b{font-size:60px;line-height:.95;font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.vn{flex:none;font-size:17px;font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
+/* the two chat buttons */
+.go2{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.go2 .pb{height:64px;width:100%;min-width:0;padding:0 10px;display:grid;align-content:center;justify-items:center;gap:1px;border-radius:14px;text-decoration:none}
+.go2 .pb b{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.go2 .pb small{font-size:14px;font-weight:500;opacity:.72;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:350px){.go2 .pb{padding:0 4px}.go2 .pb b{font-size:14.5px}}
+/* changes and history: a few words, detail one tap away */
+.ch-t > span{-webkit-line-clamp:2;font-weight:600}
+.h1d > summary{list-style:none;cursor:pointer;border-top:1px solid var(--line)}.h1d > summary::-webkit-details-marker{display:none}
+.h1d:first-child > summary{border-top:0}
+.h1d > p{padding:0 0 12px 40px;color:var(--ink-2);font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.tab-b .h1d > summary{min-height:44px;font-size:16px}
+/* On Hold, in order */
+.holds{display:grid;gap:6px}
+.hold{--c:var(--ink-2);display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;border-radius:12px;background:var(--field);font-size:17px;font-weight:600;text-align:left;min-width:0}
+.hold > b{width:16px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.hold .gicon{width:30px;height:30px;min-width:30px;background:var(--hi)}
+.hold > span:not(.gicon){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hold small{font-size:15px;font-weight:700}
+.hold.nx{background:var(--c);color:var(--on);min-height:58px}.hold.nx > b{color:inherit}
+@media (min-width:900px){.holds{max-width:620px}}
+/* the menu: Home, Find, Ideas, Settings */
+.tabbar{grid-template-columns:repeat(4,1fr)}
+.tb i,.bdg{background:var(--ink);color:var(--night);font:700 13px/20px 'Familjen Grotesk',system-ui;min-width:20px;height:20px;border-radius:10px;padding:0 5px;text-align:center}
+.bdg{display:inline-block;font-style:normal;margin-left:6px}
+.duo-pill .tb i{top:3px;left:calc(50% + 6px)}
+html[data-pose="closed-land"] .tabbar{--duo-rail:84px;right:max(4px,calc((var(--sar) - var(--duo-rail)) / 2))}
+html[data-pose="closed-land"] .duo-pill{grid-template-columns:1fr 1fr;gap:4px 0}
+html[data-pose="closed-land"] .duo-pill .tb{height:44px}
+html[data-pose="closed-land"] .duo-pill .tb span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html[data-pose="closed-land"] .duo-pill .tb i{top:-3px;left:calc(50% + 3px)}
+html[data-pose="closed-land"] .duo-glass,html[data-pose="open-port"] .duo-glass{display:none}
+html[data-pose="closed-land"] .duo-pill .tb.on,html[data-pose="open-port"] .duo-pill .tb.on{background:var(--field);border-radius:14px}
+/* open upright: project icons beside the clock, the project full size, the menu in a row by your right thumb */
+html[data-pose="open-port"]{--strip:22px}
+html[data-pose="open-port"] #app.authed,html[data-pose="open-port"] body.full #app.authed{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
+html[data-pose="open-port"] .side,html[data-pose="open-port"] body.full .side{display:flex;border:0;padding:24px 0 10px;overflow:visible;height:auto;margin-right:max(130px,16vw)}
+html[data-pose="open-port"] .side .hm-h,html[data-pose="open-port"] .side .hm-all,html[data-pose="open-port"] .side .hr-t{display:none}
+html[data-pose="open-port"] .side .hm-list{flex-direction:row;gap:12px;padding:5px 22px;overflow:auto hidden;scrollbar-width:none;flex:none}
+html[data-pose="open-port"] .side .hm-list::-webkit-scrollbar{display:none}
+html[data-pose="open-port"] .side .hr{width:48px;min-width:48px;height:48px;min-height:48px;padding:0;flex:none;justify-content:center;border-radius:14px;background:none;position:relative}
+html[data-pose="open-port"] .side .hr .gicon{width:48px;height:48px;min-width:48px;border-radius:13px;background:var(--field)}
+html[data-pose="open-port"] .side .hr:not(.on) .gicon{opacity:.72}
+html[data-pose="open-port"] .side .hr.on .gicon{box-shadow:0 0 0 2.5px var(--night),0 0 0 5px var(--c)}
+html[data-pose="open-port"] .side .hr.down::after{content:'';position:absolute;right:-3px;top:-3px;width:13px;height:13px;border-radius:50%;background:var(--danger);border:2.5px solid var(--night)}
+html[data-pose="open-port"] .main,html[data-pose="open-port"] body.full .main{padding:20px 22px 24px}
+html[data-pose="open-port"] .big30{display:flex}html[data-pose="open-port"] .pg{gap:20px}html[data-pose="open-port"] .pg-m{margin-top:4px}
+html[data-pose="open-port"] .pg-h h1{font-size:50px}html[data-pose="open-port"] .ver b{font-size:76px}
+html[data-pose="open-port"] .tabbar,html[data-pose="open-port"] body.v-detail .tabbar{position:relative;inset:auto;width:auto;justify-self:end;padding:8px 18px calc(var(--low) + 6px)}
+html[data-pose="open-port"] .duo-pill{grid-auto-flow:column;grid-auto-columns:80px;gap:4px}
+html[data-pose="open-port"] .toast{bottom:calc(var(--low) + 86px)}
+/* turned the other way round: the clock strip and the menu on the left */
+html{--sal:env(safe-area-inset-left,0px)}
+html[data-left]:not([data-pose="open-port"]){--strip:calc(max(var(--sal),var(--duo-rail) + 14px) + 8px)}
+html[data-left]:not([data-pose="open-port"]) .tabbar{right:auto;left:max(4px,calc((var(--sal) - var(--duo-rail)) / 2))}
+html[data-left][data-pose^="closed"] .main{padding-left:var(--strip);padding-right:22px}
+html[data-left][data-pose="open-land"]{--side:calc(312px + var(--strip) - 10px)}
+html[data-left][data-pose="open-land"] .side{padding-left:var(--strip)}
+html[data-left][data-pose="open-land"] .main{padding-right:28px}
+html[data-left][data-pose^="closed"] .sheet{left:calc(var(--strip) + 2px)}
+html[data-left]:not([data-pose="open-port"]) .toast{left:calc(50vw + var(--strip) / 2)}
+html[data-split]:not([data-duo]) .side .hm-h{gap:0}html[data-split]:not([data-duo]) .side .hm-t{padding:0 8px}html[data-split]:not([data-duo]) .side .hm-h .icon-btn{width:36px}
+.say .box textarea{min-height:96px}
+html[data-left][data-pose^="closed"] .pg-h .icon-btn:first-child{margin-left:0}
+/* Settings */
+.set-look{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--field);margin:4px 0 8px}
+.set-look button{height:44px;border-radius:11px;font-size:16px;font-weight:600;color:var(--ink-2)}
+.set-look button.on{background:var(--ink);color:var(--night)}
+.set-h{font-size:15px;font-weight:600;color:var(--ink-3);margin:18px 0 0}
+.set-r{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;text-align:left;border-top:1px solid var(--line)}
+.set-r:first-child{border-top:0}
+.set-r svg{width:21px;height:21px;flex:none;color:var(--ink-2)}
+.set-r b{flex:1;font-size:17px;font-weight:600}.set-r span{font-size:16px;color:var(--ink-3)}
+.set-f{display:flex;align-items:center;justify-content:space-between;margin-top:18px;font-size:15px;color:var(--ink-3)}
+.set-f .linkbtn{min-height:44px;color:var(--danger)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -1298,7 +1382,7 @@ html[data-split]:not([data-duo]) body.has-panel .main{padding-right:calc(min(440
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-74'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-75'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -1339,6 +1423,62 @@ const ICON = {
   k_project: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
   k_other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
 };
+// threads-75: no emoji on screen. A project's saved icon stays an emoji (the phone widgets read it); here it's drawn.
+const GLYPH = {
+  '📁': 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  '🎮': 'M7 7h10a5 5 0 0 1 5 6l-.7 3.300a2.3 2.3 0 0 1-4 1L15.5 15h-7l-1.8 2.300a2.3 2.3 0 0 1-4-1L2 13a5 5 0 0 1 5-6zM8 9.500v3M6.5 11h3M16 11h.01M18 12.500h.01',
+  '🎬': 'M4 10h16v10H4zM4 10l-.8-3.2 15.5-3.9.8 3.200zM8 5.700l2.3 3M13 4.500l2.3 3',
+  '🚀': 'M9 15l-3-3c1-5 5-9 13-9 0 8-4 12-9 13zM9 15l-.5 4 3.5-3M6 12l-3 .5L6 9M15 9h.01M5 17l-2 4 4-2',
+  '💪': 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',
+  '🧠': 'M12 5a3 3 0 0 0-5.8 1A3.5 3.5 0 0 0 4 11a3.5 3.5 0 0 0 1.5 5.500A3.2 3.2 0 0 0 12 18zM12 5a3 3 0 0 1 5.8 1A3.5 3.5 0 0 1 20 11a3.5 3.5 0 0 1-1.5 5.500A3.2 3.2 0 0 1 12 18zM8.5 10.500a2 2 0 0 0 2 1.500M15.5 10.500a2 2 0 0 1-2 1.5',
+  '💼': 'M4 8h16v11H4zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16',
+  '🛠️': 'M14.5 6.500a4 4 0 0 1 5-3l-2.5 2.5.5 2 2 .5L22 6a4 4 0 0 1-5.5 4.500L8 19a2 2 0 0 1-3-3l8.5-8.5',
+  '🏠': 'M4 11.500L12 5l8 6.500V19a1 1 0 0 1-1 1h-4.500v-5h-5v5H5a1 1 0 0 1-1-1z',
+  '📱': 'M9 2.500h6a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3zM10.5 18.500h3',
+  '📲': 'M12 21.500H9a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3V9M22 14h-8M17 11l-3 3 3 3M10 18.500h1.5',
+  '🎨': 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.4.2-2.8 1.8-2.800H18a3 3 0 0 0 3-3.200C20.6 7 16.8 3 12 3zM7.5 11h.01M10 7.500h.01M14.5 7.500h.01M17 11h.01',
+  '✍️': 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  '💰': 'M9 4h6l-1.5 3.500h-3zM10.5 7.500C6 10 4 13.5 4 16.5 4 19 6 21 9 21h6c3 0 5-2 5-4.5 0-3-2-6.5-6.5-9M14 12.500c-1-1-4-.8-4 .8s4 1 4 2.7-3 1.7-4.2.7M12 11.300v6.4',
+  '🏓': 'M13.5 4.500a5.5 5.5 0 0 1 6 6c-.3 3-3 5-6 5.500L9 11c.5-3.5 2-6.2 4.5-6.500zM9 11l5 5M10 14.500L4 20.500M20 19h.01',
+  '🧪': 'M9 3h6M10 3v6l-5.5 9A2 2 0 0 0 6.3 21h11.400a2 2 0 0 0 1.8-3L14 9V3M7.5 15h9',
+  '📚': 'M4 4h4v16H4zM8 6h4v14H8zM13 6.500l3.8-1L20.5 19l-3.8 1z',
+  '⭐': 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.100L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+  '🔥': 'M12 3c1 4 6 5.5 6 11a6 6 0 0 1-12 0c0-2.5 1-4 2.5-5.5.3 1.5 1 2.3 2 2.500C10 8 10.5 5 12 3z',
+  '🤖': 'M6 8h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 8V4M9 13v1M15 13v1M2 12.500v3M22 12.500v3',
+  '🗓️': 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4M8 14h3',
+  '🚴': 'M6 13a4 4 0 1 0 0 8 4 4 0 1 0 0-8M18 13a4 4 0 1 0 0 8 4 4 0 1 0 0-8M6 17l4-8h5l3 8M10 9l3 8M14 5h2.5',
+  '🔔': 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4M12 5V3',
+  '🌃': 'M4 21V9h6v12M10 21V4h7v17M17 11h3v10M3 21h18M13 8h1M13 12h1M13 16h1M7 13h.01M7 17h.01',
+  '🏆': 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.500c0 3 1.5 4.5 3.7 5M16 6h3.500c0 3-1.5 4.5-3.7 5M12 14v4M8 20.500h8M9.5 18h5',
+  '🌆': 'M3 18h18M6 21.500h12M7 18a5 5 0 0 1 10 0M12 9V5M5.5 12l-2-2M18.5 12l2-2',
+  '⚔️': 'M4 4l11 11M20 4L9 15M4 4v3M20 4v3M13 17l4-4M11 17l-4-4M16.5 16.500L20 20M7.5 16.500L4 20',
+  '⚡': 'M13 3L5 14h6l-1 7 8-11h-6z',
+  '🛸': 'M8 10.500a4 4 0 0 1 8 0M12 10c5 0 9 1.5 9 3.500S17 17 12 17s-9-1.5-9-3.500S7 10 12 10zM8 19.500l-1 2M12 20v2M16 19.500l1 2',
+  '🎙️': 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
+  '💻': 'M5 5h14a1 1 0 0 1 1 1v9H4V6a1 1 0 0 1 1-1zM2 19h20',
+  '🪜': 'M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8',
+  '🌐': 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
+  '🎲': 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 8.500h.01M15.5 8.500h.01M12 12h.01M8.5 15.500h.01M15.5 15.500h.01',
+  '🏰': 'M4 21V7h3v2h3V7h4v2h3V7h3v14zM10 21v-4a2 2 0 0 1 4 0v4',
+  '🗺️': 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+  '🃏': 'M8 4h9a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12.5 9l2.5 3.5-2.5 3.5-2.5-3.500z',
+  '👨‍👩‍👧': 'M9 5a3 3 0 1 0 0 6 3 3 0 1 0 0-6M3 20a6 6 0 0 1 12 0M16.5 8a2.5 2.5 0 1 1 0 5M17.5 15.500A5 5 0 0 1 21 20',
+  '🌙': 'M20 14.500A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.500z',
+  '👀': 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
+  '📶': 'M5 20v-4M10 20v-8M15 20V8M20 20V4',
+  '💬': 'M4 5h16v11H9l-5 4z',
+  '🔄': 'M20 11a8 8 0 0 0-14.3-4.900L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.900L20 16M20 20v-4h-4',
+  '💡': 'M9 17.500h6M10 20.500h4M12 3a6 6 0 0 0-3.8 10.700c.6.6.8 1.3.8 2.300h6c0-1 .2-1.7.8-2.300A6 6 0 0 0 12 3z',
+  '🎫': 'M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v2a2 2 0 0 0 0 4v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a2 2 0 0 0 0-4zM14 7v2M14 11v2M14 15v2',
+  '📄': 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+  '📝': 'M6 3h12v9M6 3v18h6M9 8h6M9 12h3M14 21l1-3.5 5-5 2.5 2.5-5 5z',
+  '🎯': 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7.500a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9M12 12h.01',
+  '🧹': 'M20 4l-7 7M10.5 9.500l4 4c0 3-3 7-7 7.500L3 16.500c.5-4 4.5-7 7.5-7zM7 17l2-2',
+  '📅': 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4M8 14h3',
+};
+const GKEY = (e) => String(e || '').replace(/\uFE0F/g, '');
+const GL = Object.fromEntries(Object.entries(GLYPH).map(([k, v]) => [GKEY(k), `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${v}"/></svg>`]));
+const glyph = (e) => GL[GKEY(e)] || '';
 const KIND = { chat: 'Chat', cowork: 'Cowork', code: 'Code', project: 'Project', other: 'Link' };
 const kindIcon = (k) => ICON['k_' + (KIND[k] ? k : 'chat')];
 const COLORS = ['gold', 'coral', 'rose', 'violet', 'blue', 'teal', 'green', 'slate'];
@@ -1367,7 +1507,7 @@ function findSector(word) {
 }
 const sectorOf = (s) => sectors().find((x) => x.id === (docOf(s).sector || DEFAULT_SECTOR)) || sectors()[0];
 const sectorProjects = (id) => projects().filter((p) => !sysOf(p) && (docOf(p).sector || DEFAULT_SECTOR) === id);
-const EMOJIS = ['📁', '🎮', '🎬', '🚀', '💪', '🧠', '💼', '🛠️', '🏠', '📱', '🎨', '✍️', '💰', '🏓', '🧪', '📚', '⭐', '🔥', '🤖', '🗓️'];
+const EMOJIS = Object.keys(GLYPH).filter((e) => !['📅', '📁', '📄', '📝', '🎫', '🔄'].includes(e)); // the icon picker (drawn)
 
 // ---------- themes (same set as Launch) ----------
 // threads-72: two looks, charcoal and daylight. Auto follows the device. Color comes from the projects, never from the theme.
@@ -1559,7 +1699,7 @@ const iconSrcs = (s) => {
 };
 window.icNext = (img) => { icBad.add(img.src); icShown.delete(img.src); img.parentNode?.classList.remove('has-img', 'now'); try { const o = new URL(img.src).origin; if (icGood[o] === img.src) { delete icGood[o]; localStorage.setItem('threads.icons', JSON.stringify(icGood)); } } catch (e) {} const l = (img.dataset.s || '').split('|').filter((u) => u && !icBad.has(u)); if (l.length) { img.dataset.s = l.slice(1).join('|'); img.src = l[0]; } else { try { const o = new URL(img.src).origin; if (!icGood[o]) { icNone[o] = Date.now(); localStorage.setItem('threads.icNone', JSON.stringify(icNone)); } } catch (e) {} img.remove(); } };
 const appImg = (s) => { const l = iconSrcs(s); return l.length ? `<img class="aimg" src="${esc(l[0])}" data-s="${esc(l.slice(1).join('|'))}" onerror="icNext(this)" onload="icOk(this)" alt="" ${icShown.has(l[0]) ? 'decoding="sync"' : 'loading="lazy" decoding="async"'}>` : ''; };
-const icFallback = (s) => s.icon ? esc(s.icon) : (isProjLike(s) ? `<span class="ic-l">${esc(String(s.name || '?').trim().charAt(0).toUpperCase())}</span>` : ICON.folder);
+const icFallback = (s) => glyph(s.icon) || (isProjLike(s) ? `<span class="ic-l">${esc(String(s.name || '?').trim().charAt(0).toUpperCase())}</span>` : ICON.folder);
 const gIcon = (s) => `<span class="gicon${icShown.has(iconSrcs(s)[0]) ? ' has-img now' : ''}">${icFallback(s)}${appImg(s)}</span>`;
 
 // ---------- server ----------
@@ -1754,6 +1894,9 @@ function shortName(c) {
 const sessionN = (c) => { const m = String(c.name || '').match(/build\s*(\d+)\s*$/i); return m ? +m[1] : -1; };
 // The chat that answers prompts: chosen one, else the synced current chat, else highest "Build N", else Scope, else newest.
 function currentChat(s) {
+  // threads-75: the chat sent its own real link, so it wins. Its row may still be on its way, or sit in another project.
+  const cu = String(syncOf(s).chat_url || '').split('/').pop().toLowerCase(), nm = String(syncOf(s).current_chat || '').trim();
+  if (cu && nm) return S.chats.find((c) => c.chat_uuid === cu) || { id: 'cur-' + s.id, sid: s.id, name: nm, chat_uuid: cu, kind: 'chat' };
   const list = allChatsIn(s).filter((c) => linkFor(c));
   const ccName = String(syncOf(s).current_chat || '').trim(), cc = ccName.toLowerCase();
   const set = s.home_chat_id && list.find((c) => c.id === s.home_chat_id);
@@ -1945,7 +2088,7 @@ const DOC_ORDER = (x) => ({ scope: 0, log: 1, carryover: 2, plan: 3, idea: 4, ot
 function docsList(slug, empty) {
   const list = docsFor(slug);
   if (!list.length) return `<p class="muted">${empty || 'No docs synced yet. Say <code>sync docs</code> in a Builds chat and they show up here.'}</p>`;
-  return `<div class="doc-list">${list.map((x) => `<button class="doc-row" data-act="doc-open" data-path="${esc(x.path)}"><span class="doc-i">${x.kind === 'code' ? '⌨️' : '📄'}</span><span class="row-t"><b>${esc(x.title)}</b><span>${DOC_KIND[x.kind] || 'Doc'} · ${x.updated_at ? `updated ${ago(x.updated_at)}` : ''}${x.size ? ` · ${Math.max(1, Math.round(x.size / 1024))} KB` : ''}</span></span>${ICON.go}</button>`).join('')}</div>`;
+  return `<div class="doc-list">${list.map((x) => `<button class="doc-row" data-act="doc-open" data-path="${esc(x.path)}"><span class="doc-i">${x.kind === 'code' ? ICON.k_code : glyph('📄')}</span><span class="row-t"><b>${esc(x.title)}</b><span>${DOC_KIND[x.kind] || 'Doc'} · ${x.updated_at ? `updated ${ago(x.updated_at)}` : ''}${x.size ? ` · ${Math.max(1, Math.round(x.size / 1024))} KB` : ''}</span></span>${ICON.go}</button>`).join('')}</div>`;
 }
 // AI Usage (threads-45, Threads Hub 1.6): real log entries only (threads_ai_log, from the connector's threads_log_session / write_update and Paste Update). No guessed numbers.
 // How I Use AI (threads-46, Threads Hub 2.4): the routing table from claude/threads-hub-instruction-book.md (change both).
@@ -2010,7 +2153,7 @@ function savePlanLocal(id) {
   const s = secById(id), t = String($('#plan-text')?.value || '').trim().slice(0, 500);
   if (!s || !t) return toast('Type the plan first.', true);
   closeSheet();
-  setDoc(s, { plans: [...allPlansOf(s), { id: uid(), text: t, added: nowISO(), for: nextChatTitle(s), from: '' }] }, true);
+  setDoc(s, { plans: [...allPlansOf(s), { id: uid(), text: t, by: 'app', added: nowISO(), for: nextChatTitle(s), from: '' }] }, true);
   toast(`Saved to ${s.name}'s Plans`);
 }
 function planDone(id, pid) {
@@ -2090,12 +2233,12 @@ function queueAdd(id) {
   delete S.qDraft[id];
   const nid = uid();
   qpGet(`draft-${id}`).then(async (pics) => { if (pics.length) { await qpSet(nid, pics); await qpSet(`draft-${id}`, []); S.qpCount[nid] = pics.length; S.qpCount[`draft-${id}`] = 0; renderContent(); } });
-  setDoc(s, { plans: [...allPlansOf(s), { id: nid, text: t, added: nowISO(), for: nextChatTitle(s), from: '', queued: true }] }, true);
+  setDoc(s, { plans: [...allPlansOf(s), { id: nid, text: t, by: 'app', added: nowISO(), for: nextChatTitle(s), from: '', queued: true }] }, true);
   toast('Added');
 }
 function queueEdit(id, pid) {
   const s = secById(id), x = s && allPlansOf(s).find((p) => String(p.id) === String(pid)); if (!x) return;
-  openSheet(`<h2>Edit Change</h2><p class="hint" style="margin-top:0">${esc(s.name)}, added ${esc(ago(x.added))}</p>
+  openSheet(`<h2 class="nt">${esc(shortChange(x))}</h2><p class="hint" style="margin-top:0">${esc(s.name)}. Added by ${BY[byOf(x)].replace(/^You/, 'you').replace('From', 'from').replace('Voice Shortcut', 'voice shortcut')}, ${esc(ago(x.added))}.${x.from ? ` <a class="linkbtn" href="${esc(x.from)}" target="_blank" rel="noopener">Open That Chat</a>` : ''}</p>
     <textarea class="inp" id="qe-text" rows="8" maxlength="4000">${esc(x.text)}</textarea>
     <div class="qp-row"><div id="qe-pics" class="qp-list"></div><button class="act" data-act="qp-add" data-key="${esc(x.id)}">Add Screenshots</button>${x.queued && queuedOf(s)[0] !== x ? `<button class="act" data-act="q-up" data-id="${s.id}" data-pid="${esc(x.id)}">Move Up</button>` : ''}</div>
     <div class="foot-a"><button class="act" data-act="plan-done" data-id="${s.id}" data-pid="${esc(x.id)}">${ICON.x}Remove</button><button class="btn" data-act="q-edit-save" data-id="${s.id}" data-pid="${esc(x.id)}" style="margin-left:auto">${ICON.check}Save</button></div>`);
@@ -2105,7 +2248,7 @@ function queueEditSave(id, pid) {
   const s = secById(id), t = String($('#qe-text')?.value || '').trim().slice(0, 4000);
   if (!s) return; if (!t) return toast('Type the change, or tap Remove.', true);
   closeSheet();
-  setDoc(s, { plans: allPlansOf(s).map((p) => (String(p.id) === String(pid) ? { ...p, text: t } : p)) }, true);
+  setDoc(s, { plans: allPlansOf(s).map((p) => (String(p.id) === String(pid) ? (p.text === t ? p : { ...p, text: t, title: '' }) : p)) }, true);
   toast('Change saved');
 }
 function queueUp(id, pid) {
@@ -2144,7 +2287,7 @@ function queueDone(id) {
 function queueBack(id, pid) {
   const s = secById(id), x = (docOf(s).queue_done || []).find((p) => String(p.id) === String(pid)); if (!x) return;
   const plans = allPlansOf(s).filter((p) => String(p.id) !== String(pid));
-  setDoc(s, { plans: [...plans, { id: x.id, text: x.text, added: x.added, for: '', from: '', ...(x.queued ? { queued: true } : {}) }], queue_done: docOf(s).queue_done.filter((p) => p !== x) }, true);
+  setDoc(s, { plans: [...plans, { id: x.id, text: x.text, ...(x.title ? { title: x.title } : {}), ...(x.by ? { by: x.by } : {}), added: x.added, for: '', from: '', ...(x.queued ? { queued: true } : {}) }], queue_done: docOf(s).queue_done.filter((p) => p !== x) }, true);
   toast(x.queued ? 'Back in the queue' : 'Back in Plans');
 }
 function queueSnooze(id) { const s = secById(id); if (!s) return; setDoc(s, { queue_snooze: new Date(Date.now() + 3 * 864e5).toISOString() }, true); toast('Asking again in 3 days'); }
@@ -2214,7 +2357,7 @@ const homeFor = (c) => { const m = triMap()[c.id]; return m && homeTarget(m.to) 
 function ufRow(c) {
   const href = linkFor(c), h = homeFor(c), t = homeTarget(h.to), sel = S.bundle.has(c.id);
   return `<div class="nm uf${sel ? ' sel' : ''}"><button class="selbox${sel ? ' on' : ''}" data-act="bundle-tog" data-id="${c.id}" aria-label="Select ${esc(c.name)} for a bundle" title="Select for a bundle">${ICON.check}</button>
-    <div class="nm-t" data-act="detail" data-id="${c.id}" role="button"><b>${esc(c.name)}</b><span>${subline(c)}</span>${t ? `<span class="home-sug">→ ${esc(t.icon)} <b>${esc(t.name)}</b><small>${esc(h.why)}${h.guess ? ' · guess' : ''}</small></span>` : ''}</div>
+    <div class="nm-t" data-act="detail" data-id="${c.id}" role="button"><b>${esc(c.name)}</b><span>${subline(c)}</span>${t ? `<span class="home-sug">→ <b>${esc(t.name)}</b><small>${esc(h.why)}${h.guess ? ' · guess' : ''}</small></span>` : ''}</div>
     <div class="nm-a">${t ? `<button class="act pri" data-act="file-home" data-id="${c.id}">${ICON.check}File It</button>` : ''}<button class="act" data-act="file-open" data-id="${c.id}">${ICON.folder}Choose…</button>${href ? `<a class="act" href="${esc(href)}"${linkTarget()} data-act="open" data-id="${c.id}">${ICON.go}Open</a>` : ''}</div></div>`;
 }
 function fileHome(id) {
@@ -2247,9 +2390,9 @@ function openBundle() {
   const ids = [...S.bundle].filter((id) => chatById(id));
   if (ids.length < 2) return toast('Select at least two chats to bundle.', true);
   const first = homeFor(chatById(ids[0])).to, dest = homeTarget(first) ? first : 'general';
-  const opt = (v, ic, label, sub) => `<button class="pick${v === dest ? ' on' : ''}" data-act="pick" data-v="${esc(v)}">${ic ? esc(ic) + ' ' : ''}${esc(label)}${sub ? ` <small class="muted">${sub}</small>` : ''}</button>`;
+  const opt = (v, ic, label, sub) => `<button class="pick${v === dest ? ' on' : ''}" data-act="pick" data-v="${esc(v)}">${esc(label)}${sub ? ` <small class="muted">${sub}</small>` : ''}</button>`;
   openSheet(`<h2>Bundle ${ids.length} Chats</h2>
-    <div class="bundle-list">${ids.map((id) => `<div>🎫 ${esc(chatById(id).name)}</div>`).join('')}</div>
+    <div class="bundle-list">${ids.map((id) => `<div>${esc(chatById(id).name)}</div>`).join('')}</div>
     <label class="field"><span>Name</span><input class="inp" id="bd-name" maxlength="60" placeholder="e.g. Apple Watch Setup" autocomplete="off"></label>
     <div class="field"><span>Where it lives</span><div class="picker" id="bd-dest">${['general', 'ideas', 'shortcuts'].map((k) => opt(k, SYSTEM[k].icon, SYSTEM[k].name, 'Folder')).join('')}${projects().filter((x) => tierOf(x) !== 'archived').map((x) => opt(slugOf(x), x.icon, x.name, TIER_NAME[tierOf(x)])).join('')}</div></div>
     <p class="err" id="bd-err"></p><button class="btn" data-act="bundle-go">Make Bundle</button>`);
@@ -2324,9 +2467,9 @@ function saveVoiceIdea() {
 }
 function ideaRow(c) {
   const ch = ideaChat(c), doc = ideaDoc(c), href = ch ? linkFor(ch) : null, note = String(c.notes || '').split('\n').find((x) => x.trim()) || '';
-  return `<div class="nm idea"><div class="nm-t" data-act="detail" data-id="${c.id}" role="button"><b>${c.kind === 'voice' ? '🎙️' : '💡'} ${esc(ideaName(c))}</b><span>${c.kind === 'voice' ? `<i class="tagx voice">Voice${c.created_at ? ' · ' + esc(ago(c.created_at)) : ''}</i>` : ''}${doc ? '<i class="tagx ok">Scope Doc Ready</i>' : '<i class="tagx">No Scope Doc Yet</i>'}${note ? esc(note.slice(0, 90)) : ''}</span></div>
-    <div class="nm-a">${doc ? `<button class="act" data-act="doc-open" data-path="${esc(doc.path)}">📄 Scope Doc</button><button class="act pri" data-act="idea-start" data-id="${c.id}">${ICON.star}Start Scope</button>`
-      : `<button class="act" data-act="idea-prep" data-id="${c.id}" title="Copies a prompt that has Claude write the prepped scope doc">📝 Prep Scope Doc</button>`}${href ? `<a class="act" href="${esc(href)}"${linkTarget()} data-act="open" data-id="${ch.id}">${ICON.go}Open</a>` : `<button class="act" data-act="edit-link" data-id="${c.id}" title="Paste the link to this idea's chat">${ICON.clip}Link Chat</button>`}</div></div>`;
+  return `<div class="nm idea"><div class="nm-t" data-act="detail" data-id="${c.id}" role="button"><b>${esc(ideaName(c))}</b><span>${c.kind === 'voice' ? `<i class="tagx voice">Voice${c.created_at ? ' · ' + esc(ago(c.created_at)) : ''}</i>` : ''}${doc ? '<i class="tagx ok">Scope Doc Ready</i>' : '<i class="tagx">No Scope Doc Yet</i>'}${note ? esc(note.slice(0, 90)) : ''}</span></div>
+    <div class="nm-a">${doc ? `<button class="act" data-act="doc-open" data-path="${esc(doc.path)}">Scope Doc</button><button class="act pri" data-act="idea-start" data-id="${c.id}">${ICON.star}Start Scope</button>`
+      : `<button class="act" data-act="idea-prep" data-id="${c.id}" title="Copies a prompt that has Claude write the prepped scope doc">Prep Scope Doc</button>`}${href ? `<a class="act" href="${esc(href)}"${linkTarget()} data-act="open" data-id="${ch.id}">${ICON.go}Open</a>` : `<button class="act" data-act="edit-link" data-id="${c.id}" title="Paste the link to this idea's chat">${ICON.clip}Link Chat</button>`}</div></div>`;
 }
 async function ideaGo(id, k) {
   const c = chatById(id);
@@ -2410,9 +2553,9 @@ function contextFor(s) {
 // At LONG_AT updates the project shows a warning. Two steps: "wrap up" in the current chat (it writes the
 // carryover = the full chat summary, updates the build log + Threads), then a handoff for the next session chat.
 const LONG_AT = 9;
-function nextSession(s) {
-  const m = String(syncOf(s).current_chat || currentChat(s)?.name || '').match(/build\s*(\d+)\s*$/i);
-  return m ? +m[1] + 1 : 1;
+function nextSession(s) { // threads-75: the highest Build N seen anywhere, so a chat with another name doesn't restart the count
+  const no = (t) => { const m = String(t || '').match(/build\s*(\d+)\s*$/i); return m ? +m[1] : 0; }, sy = syncOf(s);
+  return Math.max(0, +sy.chat_n || 0, no(sy.current_chat), ...allChatsIn(s).map((c) => no(c.name))) + 1;
 }
 function nextBuildN(s) {
   const sy = syncOf(s);
@@ -2439,7 +2582,7 @@ function handoffFor(s) {
   if (qd.length) { L.push(`Queued changes (Threads → Change Queue). Build all of these unless I say otherwise; once they ship, call threads_clear_queue for ${s.name} with the ids you built (threads_get_context lists them):`); qd.forEach((x, i) => L.push(`${i + 1}. ${x.text.replace(/\s*\n\s*/g, ' ')}`)); }
   if (sy.deployed === false && sy.build) L.push(`First ask me whether ${sy.build} got deployed.`);
   L.push(sy.build ? `There's existing code. Check the build log for the latest build, then clone ${gh ? gh.url : `coloredrain136/${slug}`} through the GitHub connector before writing anything. Never rebuild from memory.` : 'No existing code yet.');
-  L.push(`Before anything else, call threads_update_project with current_chat "${title}" and updates_in_chat 0. Count every update I ask for; at about 10, tell me it's time to wrap up.`);
+  L.push(claimLine(s));
   return L.join('\n');
 }
 function openBuilds() {
@@ -2501,14 +2644,9 @@ function duoHeightFor(W) {
   for (const [a, b] of DUO_SIZES) for (const [w, x] of [[a, b], [b, a]]) if (Math.abs(w - W) < off) { off = Math.abs(w - W); best = x; }
   return best;
 }
-function duoMatch(hw) {
-  const W = Math.round(innerWidth), H = Math.round(hw ?? innerHeight);
-  let m = null;
-  for (const [a, b] of DUO_SIZES) for (const [w, h] of [[a, b], [b, a]]) {
-    if (Math.abs(w - W) > 14 || H > h + 14) continue;
-    if (!m || Math.abs(h - H) < Math.abs(m[1] - H)) m = [w, h];
-  }
-  return m;
+function duoMatch() { // threads-75: width only. Mid-rotation the height can be anything (951×869), and dropping out of the Duo layout for that flashed.
+  const W = Math.round(innerWidth), h = duoHeightFor(W);
+  return h ? [DUO_SIZES.flat().reduce((b, x) => (Math.abs(x - W) < Math.abs(b - W) ? x : b)), h] : null;
 }
 // threads-32 fix: on the unfolded Duo the content column scrolls inside a screen-sized frame, so reset both.
 function toTop() { scrollTo(0, 0); const m = document.querySelector('.main'); if (m) m.scrollTop = 0; }
@@ -2530,10 +2668,15 @@ function duoPose() {
 // List and page on screen together: a computer, or the open Duo either way round.
 const split = () => (duo() ? duoPose().startsWith('open') : wide());
 const desk = () => wide() && !duo();
+function duoInsets() {
+  const e = document.createElement('div'); e.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:var(--sal);padding-right:var(--sar)'; document.body.appendChild(e);
+  const c = getComputedStyle(e), o = { l: parseFloat(c.paddingLeft) || 0, r: parseFloat(c.paddingRight) || 0 }; e.remove(); return o;
+}
 function applyDuo() {
   const d = document.documentElement, p = duoPose(), m = duoMatch();
   d.toggleAttribute('data-duo', !!p); d.toggleAttribute('data-split', split());
   if (p) d.dataset.pose = p; else delete d.dataset.pose;
+  const ins = duoInsets(); d.toggleAttribute('data-left', !!p && ins.l > ins.r + 20); // turned the other way round, the clock strip is on the left
   d.toggleAttribute('data-tight', p === 'open-land' && innerWidth < 1000);
   d.style.setProperty('--fold', Math.round((m ? m[1] : innerHeight) / 2) + 'px'); // open upright: the crease runs across the middle of the screen
   if (p && !typing() && (scrollY || scrollX)) scrollTo(0, 0);
@@ -2595,7 +2738,7 @@ function duoDrag(pill, g) {
   const nearest = (y) => tabs.reduce((b, t) => Math.abs(t.offsetTop + t.offsetHeight / 2 - y) < Math.abs(b.offsetTop + b.offsetHeight / 2 - y) ? t : b);
   const local = (e) => e.clientY - pill.getBoundingClientRect().top + pill.scrollTop;
   pill.addEventListener('click', (c) => { if (Date.now() < +(pill.dataset.eat || 0)) { c.stopPropagation(); c.preventDefault(); } }, true);
-  pill.addEventListener('pointerdown', (e) => { const t = e.target.closest('.tb[data-act="go"]'); if (!t) return; start = { y: local(e), id: e.pointerId }; moved = false; });
+  pill.addEventListener('pointerdown', (e) => { if (['open-port', 'closed-land'].includes(document.documentElement.dataset.pose)) return; /* a row or a square there: taps only */ const t = e.target.closest('.tb[data-act="go"]'); if (!t) return; start = { y: local(e), id: e.pointerId }; moved = false; });
   pill.addEventListener('pointermove', (e) => {
     if (!start || e.pointerId !== start.id) return;
     const y = local(e);
@@ -2830,12 +2973,12 @@ function triageHTML() {
   const nm = needsNaming(), uf = unfiled(), ideas = ideasList();
   for (const id of [...S.bundle]) if (!uf.some((c) => c.id === id)) S.bundle.delete(id);
   const n = S.bundle.size;
-  const sys = (k) => { const c = sysCount(k); return `<button class="sysrow c-${SYSTEM[k].color}" data-act="sys" data-k="${k}"><span class="gicon">${SYSTEM[k].icon}</span><span class="prow-t"><b>${SYSTEM[k].name}</b><span>${esc(SYSTEM[k].hint)}</span></span><small>${c}</small></button>`; };
-  return `<div class="page inboxpg"><header class="ph"><h1>Inbox</h1><span class="muted">Ideas, and chats that need a home</span><div class="ph-a"><button class="add-btn" data-act="voice-idea">🎙️ Say an Idea</button><button class="add-btn" data-act="new-idea">${ICON.plus}Add Idea</button></div></header>
-    <section class="blk"><div class="blk-h"><h2>Ideas</h2><span class="muted">${ideas.length}</span><button class="lnkbtn" data-act="voice-idea">🎙️ Say One</button>${ideas.length ? '<button class="lnkbtn" data-act="sys" data-k="ideas">All Ideas</button>' : ''}</div>
-      ${ideas.length ? `<div class="dn glass">${ideas.map(ideaRow).join('')}</div>` : '<div class="empty-card">No ideas yet. Add Idea (or New → Idea for Later) saves one here, and Claude preps a scope doc for it.</div>'}</section>
+  const sys = (k) => { const c = sysCount(k); return `<button class="sysrow c-${SYSTEM[k].color}" data-act="sys" data-k="${k}"><span class="gicon">${glyph(SYSTEM[k].icon)}</span><span class="prow-t"><b>${SYSTEM[k].name}</b><span>${esc(SYSTEM[k].hint)}</span></span><small>${c}</small></button>`; };
+  return `<div class="page inboxpg"><header class="ph"><h1>Inbox</h1><span class="muted">Ideas, and chats that need a home</span><div class="ph-a"><button class="add-btn" data-act="new-idea">${ICON.plus}Add Idea</button></div></header>
+    <section class="blk"><div class="blk-h"><h2>Ideas</h2><span class="muted">${ideas.length}</span>${ideas.length ? '<button class="lnkbtn" data-act="sys" data-k="ideas">All Ideas</button>' : ''}</div>
+      ${ideas.length ? `<div class="dn glass">${ideas.map(ideaRow).join('')}</div>` : '<div class="empty-card">No ideas yet.</div>'}</section>
     <section class="blk"><div class="blk-h"><h2>Needs a Home</h2><span class="muted">${uf.length}</span>${uf.length > 1 ? `<button class="lnkbtn" data-act="file-all">File All ${uf.length}</button>` : ''}</div>
-      ${n ? `<div class="bundlebar glass"><b>${n} selected</b><span class="sp"></span><button class="act pri" data-act="bundle-open"${n < 2 ? ' disabled' : ''}>🎫 Bundle</button><button class="act" data-act="bundle-clear">Clear</button></div>` : ''}
+      ${n ? `<div class="bundlebar glass"><b>${n} selected</b><span class="sp"></span><button class="act pri" data-act="bundle-open"${n < 2 ? ' disabled' : ''}>Bundle</button><button class="act" data-act="bundle-clear">Clear</button></div>` : ''}
       ${uf.length ? `<div class="dn glass">${uf.map(ufRow).join('')}</div><p class="muted inbox-hint">File It sends a chat where the arrow points. Tap the circles to pick chats that belong together, then Bundle them.</p>` : '<div class="empty-card">Every chat has a home.</div>'}</section>
     <section class="blk"><div class="blk-h"><h2>Rename in Claude</h2><span class="muted">${nm.length}</span></div>
       <p class="muted" style="font-size:13px;margin:-4px 2px 2px">Titles should be <code>Name - Scope</code> or <code>Name - Build N</code> (N = which build chat). Rename it in Claude, then tap Renamed. No sync needed.</p>
@@ -2847,7 +2990,7 @@ function sysPageHTML(g) {
   const row = (c) => { const href = linkFor(c); return `<div class="nm"><div class="nm-t" data-act="detail" data-id="${c.id}" role="button"><b>${esc(c.name)}</b><span>${subline(c)}</span></div>
     <div class="nm-a">${k === 'ideas' ? `<button class="act pri" data-act="make-proj" data-id="${c.id}">${ICON.star}Make Project</button>` : ''}<button class="act" data-act="file-open" data-id="${c.id}">${ICON.folder}Move</button>${href ? `<a class="act" href="${esc(href)}"${linkTarget()} data-act="open" data-id="${c.id}">${ICON.go}Open</a>` : ''}</div></div>`; };
   const bundleHTML = bundles.map((b) => { const bl = allChatsIn(b).sort(bySort('position'));
-    return `<section class="blk"><div class="blk-h"><h2>${esc(b.icon || '🎫')} ${esc(b.name)}</h2><span class="muted">${bl.length}</span><button class="lnkbtn" data-act="sec-menu" data-id="${b.id}">Edit</button></div>${bl.length ? `<div class="dn glass">${bl.map(row).join('')}</div>` : '<div class="empty-card">Empty bundle.</div>'}</section>`; }).join('');
+    return `<section class="blk"><div class="blk-h"><h2>${esc(b.name)}</h2><span class="muted">${bl.length}</span><button class="lnkbtn" data-act="sec-menu" data-id="${b.id}">Edit</button></div>${bl.length ? `<div class="dn glass">${bl.map(row).join('')}</div>` : '<div class="empty-card">Empty bundle.</div>'}</section>`; }).join('');
   return `<div class="page"><header class="ph"><h1>${esc(g.name)}</h1><span class="muted">${total}</span><div class="ph-a"><button class="add-btn" data-act="add">${ICON.plus}${k === 'ideas' ? 'Add Idea' : 'Add'}</button></div></header>
     <p class="muted" style="font-size:14px;margin-top:-8px">${esc(SYSTEM[k]?.hint || '')}${k === 'ideas' ? ' No link? Add it as a notes card.' : ''}</p>
     ${list.length ? `<div class="dn glass">${list.map(row).join('')}</div>` : bundles.length ? '' : `<div class="empty-card">${k === 'ideas' ? 'No ideas yet. Hit Add Idea, or file a chat here from the Inbox.' : 'Chats show up here once they\'re filed.'}</div>`}${bundleHTML}</div>`;
@@ -2882,7 +3025,7 @@ const aiUpdates = (s) => (Array.isArray(docOf(s).ai_updates) ? docOf(s).ai_updat
 const aiWaiting = (s) => aiUpdates(s).filter((u) => !u.picked);
 function aiRow(s, u) {
   return `<div class="aiu${u.picked ? ' done' : ''}"><div class="aiu-h"><span class="tagx aiu-ai">${esc(AI_NAME[u.ai] || 'AI')}</span><small class="muted">${u.at ? esc(ago(u.at)) : ''}</small>
-    ${u.picked ? '<small class="muted aiu-ok">✓ Picked Up</small>' : `<button class="act aiu-pick" data-act="aiu-pick" data-id="${s.id}" data-uid="${esc(u.id)}">${ICON.check}Picked Up</button>`}</div>
+    ${u.picked ? '<small class="muted aiu-ok">Picked Up</small>' : `<button class="act aiu-pick" data-act="aiu-pick" data-id="${s.id}" data-uid="${esc(u.id)}">${ICON.check}Picked Up</button>`}</div>
     <p class="aiu-d">${esc(u.done)}</p>${u.next ? `<p class="aiu-x"><b>Next · </b>${esc(youify(u.next))}</p>` : ''}${u.notes ? `<p class="aiu-x muted">${esc(u.notes)}</p>` : ''}</div>`;
 }
 // Copy for AI / Paste Update (threads-43, Threads Hub 1.4): the way into Threads for AIs without the connector (ChatGPT free, Gemini if it can't connect).
@@ -2997,7 +3140,7 @@ const TAB = {
   chats(s) {
     S.homeIds = new Set([currentChat(s)?.id].filter(Boolean));
     return `<div class="pg-chats">${groupHTML(s, 0)}</div>
-      <div class="foot-a"><button class="act" data-act="add">${ICON.plus}Add a chat</button><button class="act" data-act="sec-new-sub" data-id="${s.id}">${ICON.folder}Add a group</button></div>`;
+      <div class="foot-a"><button class="act" data-act="sec-new-sub" data-id="${s.id}">${ICON.folder}Add a group</button></div>`;
   },
   playbook(s) {
     const sy = syncOf(s), gaps = sy.gaps || [], synced = !!sy.synced_at, cur = currentChat(s);
@@ -3152,6 +3295,7 @@ function setTier(id, t) {
   const before = { id: s.id, status: s.status, position: s.position, activated_at: s.activated_at || null, archived_at: s.archived_at || null };
   const row = { id: s.id, status: t, position: Math.max(0, ...projects().map((x) => x.position || 0)) + 1 };
   row.activated_at = nowISO(); // when it entered this tier (Shipped shows it as the shipped date)
+  if (rankOf(s)) { before.doc = s.doc; const { hold_rank, ...d } = s.doc; row.doc = d; } // threads-75: its On Hold place goes when it leaves
   Object.assign(s, row);
   if (s.archived_at) { s.archived_at = null; row.archived_at = null; }
   folds.delete(t); localStorage.setItem('threads.folds', JSON.stringify([...folds]));
@@ -3165,7 +3309,7 @@ function openTierMenu(id, suggest) {
   const s = secById(id);
   if (!s) return;
   openSheet(`<h2>Move ${esc(s.name)}</h2><p class="hint" style="margin-top:0">Now: ${TIER_NAME[tierOf(s)]}. A sync never changes the tier.</p>
-    <div class="pick-list">${TIERS.map(([t, l]) => `<button class="pick-row${tierOf(s) === t ? ' on' : ''}" data-act="tier-set" data-id="${id}" data-v="${t}"><b>${l}${suggest === t && tierOf(s) !== t ? ' <span class="tagx tidy">Suggested</span>' : ''}${tierOf(s) === t ? ' <span class="tagx">Now</span>' : ''}</b><small>${TIER_HINT[t]}</small></button>`).join('')}</div>`);
+    ${tierOf(s) === 'hold' && rankOf(s) !== 1 ? `<button class="btn" data-act="hold-next" data-id="${id}" style="margin-bottom:12px">Pick This Up Next</button>` : ''}<div class="pick-list">${TIERS.map(([t, l]) => `<button class="pick-row${tierOf(s) === t ? ' on' : ''}" data-act="tier-set" data-id="${id}" data-v="${t}"><b>${l}${suggest === t && tierOf(s) !== t ? ' <span class="tagx tidy">Suggested</span>' : ''}${tierOf(s) === t ? ' <span class="tagx">Now</span>' : ''}</b><small>${TIER_HINT[t]}</small></button>`).join('')}</div>`);
 }
 // ---------- prompt + editing ----------
 const PROMPT_GUIDE = {
@@ -3285,10 +3429,10 @@ const buildsProject = () => S.settings.sync?.project_id || BUILDS_PROJECT;
 // threads-25: every Sync button asks first, so a stray tap doesn't throw you into Claude.
 // threads-31: Sync is a menu of every kind of sync, each with what it touches. Nothing is copied until you pick one.
 const SYNCS = [
-  ['threads', '🔄', 'Sync Threads', 'Chats and project status: files new chats, refreshes every card. Weekly-ish.', ['Chats', 'Projects', 'Health']],
-  ['docs', '📄', 'Sync Docs', 'Copies every Builds doc into Threads (each project\'s Docs tile). After big doc changes.', ['Scopes', 'Build Logs', 'Playbook']],
-  ['project', '🎯', 'Sync a Project', 'One card looks off: refreshes just that project from its chats and docs.', ['One Project']],
-  ['deep', '🧹', 'Deep Sync', 'Full cleanup of one project: reads every chat, fixes its docs, asks you questions.', ['Every Chat', 'Docs', 'Questions']],
+  ['threads', glyph('🔄'), 'Sync Threads', 'Chats and project status: files new chats, refreshes every card. Weekly-ish.', ['Chats', 'Projects', 'Health']],
+  ['docs', glyph('📄'), 'Sync Docs', 'Copies every Builds doc into Threads (each project\'s Docs tile). After big doc changes.', ['Scopes', 'Build Logs', 'Playbook']],
+  ['project', glyph('🎯'), 'Sync a Project', 'One card looks off: refreshes just that project from its chats and docs.', ['One Project']],
+  ['deep', glyph('🧹'), 'Deep Sync', 'Full cleanup of one project: reads every chat, fixes its docs, asks you questions.', ['Every Chat', 'Docs', 'Questions']],
 ];
 function askSync() {
   const ps = projects().filter((x) => ['building', 'shipped'].includes(tierOf(x)));
@@ -3443,6 +3587,12 @@ function mergeLinks(cur, map) {
   return out.sort((a, b) => rank(a) - rank(b)).slice(0, 40);
 }
 // Your Move (threads-26): stamp when the next step changed; a step Joe checked off stays Claude's when a sync resends it.
+function chatRules(sy, old, sent) { // threads-75, same as api/_lib/apply.js
+  const no = (t) => { const m = String(t || '').match(/build\s*(\d+)\s*$/i); return m ? +m[1] : 0; };
+  if (sent.current_chat && String(sent.current_chat) !== String(old.current_chat || '') && !sent.chat_url) delete sy.chat_url;
+  const n = Math.max(+old.chat_n || 0, no(old.current_chat), no(sy.current_chat)); if (n) sy.chat_n = n;
+  return sy;
+}
 function keepDone(sy, old, oldNext, patch, at) {
   const next = 'next' in patch ? patch.next : oldNext;
   if ('next' in patch && String(patch.next || '') !== String(oldNext || '')) sy.next_since = at || nowISO();
@@ -3604,6 +3754,7 @@ function applySync() {
     const sy = { ...old, ...pt.sync };
     if (pt.sync.builds) sy.builds = mergeBuilds(old.builds, pt.sync.builds);
     if (u.isNew) sy.is_new = true;
+    chatRules(sy, old, pt.sync || {});
     keepDone(sy, old, docOf(s).next, pt, p.at); // same rule as api/_lib/apply.js
     d.sync = sy; d.updated_at = nowISO();
     s.doc = d; Object.assign(s, u.look);
@@ -3756,18 +3907,17 @@ function pickerHTML(id, selected, { top = false, skip = new Set() } = {}) {
 // New (threads-31): the + button starts something. Full project = scope chat then build chats; Quick build = one chat, no
 // scope doc; Idea for later = saved to Ideas + Claude writes a prepped scope doc; or add a chat link like before.
 const NEW_KINDS = {
-  full: ['🚀', 'Full Project', 'Scope chat first, then build chats. For anything you\'ll keep using or growing.'],
-  quick: ['⚡', 'Quick Build', 'One chat, no scope doc. For one-offs you want to make fast (like Tonight).'],
-  idea: ['💡', 'Idea for Later', 'Saved to Ideas, and Claude writes a prepped scope doc so the scope chat can start from it later.'],
+  full: [glyph('🚀'), 'Full Project', 'Scope chat first, then build chats. For anything you\'ll keep using or growing.'],
+  quick: [glyph('⚡'), 'Quick Build', 'One chat, no scope doc. For one-offs you want to make fast (like Tonight).'],
+  idea: [glyph('💡'), 'Idea for Later', 'Saved to Ideas, and Claude writes a prepped scope doc so the scope chat can start from it later.'],
 };
 function openNew() {
   openSheet(`<h2>New</h2><div class="ios-group">${Object.entries(NEW_KINDS).map(([k, [ic, t, d]]) => `<button class="ios-row tall" data-act="new-kind" data-k="${k}"><span class="ios-ic big">${ic}</span><span class="ios-t"><b>${t}</b><small>${d}</small></span>${ICON.chev}</button>`).join('')}</div>
-    <div class="ios-group"><button class="ios-row" data-act="add-link"><span class="ios-ic" style="background:#5e5ce6">${ICON.clip}</span><span class="ios-t"><b>Add a Chat Link</b><small>Save a Claude chat or link to a project</small></span>${ICON.chev}</button></div>
     `);
 }
 function openNewForm(k) {
-  const [ic, t, d] = NEW_KINDS[k];
-  openSheet(`<h2>${ic} ${t}</h2><p class="hint" style="margin-top:0">${d}</p>
+  const [, t, d] = NEW_KINDS[k];
+  openSheet(`<h2>${t}</h2><p class="hint" style="margin-top:0">${d}</p>
     <label class="field"><span>Name</span><input class="inp" id="nw-name" maxlength="40" placeholder="${k === 'idea' ? 'Recipe Box' : k === 'quick' ? 'Tip Splitter' : 'Cedar Point'}" autocomplete="off"></label>
     <label class="field"><span>${k === 'idea' ? 'The idea' : 'What you want to make'}</span><textarea class="inp" id="nw-idea" rows="5" maxlength="4000" placeholder="Talk it through: what it does, who it's for, anything you already know you want."></textarea></label>
     <button class="btn" data-act="new-go" data-k="${k}">${ICON.copy}${k === 'idea' ? 'Save Idea and Copy Prompt' : 'Copy Prompt and Open Claude'}</button>
@@ -3856,40 +4006,11 @@ function saveNew() {
 }
 
 // threads-52: the project's current chat (from the last Threads update) has no link in Threads yet
+// threads-75: no link yet (the chat hasn't sent it). Never ask for a paste: open Builds, where that chat sits near the top.
 function openMissingChat(sid) {
   const s = secById(sid); if (!s) return;
-  const name = syncOf(s).current_chat || '';
-  openSheet(`<h2>${esc(name)}</h2>
-    <p class="muted" style="margin:0 0 12px;line-height:1.45">This is ${esc(s.name)}'s current chat, but Threads doesn't have its link yet (a chat can't see its own address). Open it from the Builds project in Claude, where it sits near the top. Then copy its link (claude.ai/chat/…) and paste it here once, and this button opens it from now on.</p>
-    <button class="btn" data-act="mc-builds">${ICON.go}Open the Builds Project</button>
-    <button class="btn paste" data-act="mc-paste" data-id="${s.id}">${ICON.clip}Paste Its Link</button>
-    <div class="or">or paste it into the box</div>
-    <input class="inp" id="mc-text" data-id="${s.id}" placeholder="claude.ai/chat/…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
-    <p class="err" id="mc-err"></p>`);
-  const inp = $('#mc-text'); if (inp) inp.addEventListener('input', () => { if (inp.value.trim()) linkMissingChat(sid, inp.value); });
-}
-function linkMissingChat(sid, text) {
-  const s = secById(sid), name = s && (syncOf(s).current_chat || '').trim();
-  if (!s || !name) return;
-  const r = parseLink(text), err = $('#mc-err');
-  if (r.error || r.kind !== 'chat') { if (err) err.textContent = r.error || "That's not a chat link. Copy the chat's own link (claude.ai/chat/…)."; return; }
-  const ex = S.chats.find((c) => c.chat_uuid === r.chat_uuid);
-  if (ex) { // already saved somewhere: move it here and give it the current chat's name
-    ex.section_id = s.id; ex.name = name.slice(0, 80); ex.archived_at = null;
-    closeSheet(); renderContent(); toast(`Linked ${name}`);
-    return push([{ op: 'patch', table: 'chats', rows: [{ id: ex.id, section_id: s.id, name: ex.name, archived_at: null }] }]);
-  }
-  const blank = S.chats.find((c) => c.section_id === s.id && !linkFor(c) && c.name.toLowerCase() === name.toLowerCase());
-  if (blank) {
-    blank.chat_uuid = r.chat_uuid; blank.kind = 'chat';
-    closeSheet(); renderContent(); toast(`Linked ${name}`);
-    return push([{ op: 'patch', table: 'chats', rows: [{ id: blank.id, chat_uuid: r.chat_uuid, kind: 'chat' }] }]);
-  }
-  const c = { id: uid(), section_id: s.id, name: name.slice(0, 80), chat_uuid: r.chat_uuid, kind: 'chat', url: null, notes: '', todos: [], position: 0, pinned: false, pin_position: null, archived_at: null, last_opened_at: null, created_at: nowISO() };
-  S.chats.push(c);
-  const moved = renumber([c, ...chatsIn(s.id).filter((x) => x.id !== c.id)], 'position').filter((x) => x.id !== c.id);
-  closeSheet(); renderContent(); toast(`Linked ${name}`);
-  push([{ op: 'upsert', table: 'chats', row: c }, ...(moved.length ? [{ op: 'patch', table: 'chats', rows: moved }] : [])]);
+  toast(`${syncOf(s).current_chat || 'That chat'} hasn't sent its link yet. It's near the top in Builds`);
+  setTimeout(openBuilds, 900);
 }
 
 // Change an item's link
@@ -3984,7 +4105,6 @@ function openGroupForm(id, parentId, tier) {
   const skip = s ? new Set([s.id, ...descendants(s.id)]) : new Set();
   const parent = s ? (parentOf(s)?.id || '') : (parentId || '');
   const icon = s?.icon || '', color = s?.color || '';
-  const custom = icon && !EMOJIS.includes(icon) ? icon : '';
   let del = '';
   if (s?.is_inbox) del = `<p class="muted" style="margin-top:14px">Inbox is where new items land by default, so it can't be deleted.</p>`;
   else if (s) {
@@ -3995,8 +4115,7 @@ function openGroupForm(id, parentId, tier) {
   }
   openSheet(`<h2>${s ? (s.parent_id ? 'Edit group' : 'Edit project') : parentId ? `New group inside ${esc(secById(parentId)?.name || '')}` : `New project in ${TIER_NAME[S.newTier]}`}</h2>
     <label class="field"><span>Name</span><input class="inp" id="g-name" value="${esc(s?.name || '')}" placeholder="Project or folder name" maxlength="80" autocomplete="off"></label>
-    <div class="field"><span>Icon</span><div class="emojis" id="g-icon"><button class="emo${!icon ? ' on' : ''}" data-act="g-pick" data-v="" aria-label="No icon"><span style="display:grid;place-items:center;color:var(--ink-3)">${ICON.folder}</span></button>${EMOJIS.map((e) => `<button class="emo${icon === e ? ' on' : ''}" data-act="g-pick" data-v="${e}">${e}</button>`).join('')}</div>
-      <input class="inp" id="g-icon-custom" value="${esc(custom)}" placeholder="Or type any emoji" maxlength="8" style="margin-top:8px"></div>
+    <div class="field"><span>Icon</span><div class="emojis" id="g-icon"><button class="emo${!icon ? ' on' : ''}" data-act="g-pick" data-v="" aria-label="No icon"><span style="display:grid;place-items:center;color:var(--ink-3)">${ICON.folder}</span></button>${EMOJIS.map((e) => `<button class="emo${icon === e ? ' on' : ''}" data-act="g-pick" data-v="${e}">${glyph(e)}</button>`).join('')}</div></div>
     <div class="field"><span>Color</span><div class="swatches" id="g-color"><button class="sw none${!color ? ' on' : ''}" data-act="g-pick" data-v="" aria-label="No color">×</button>${COLORS.map((k) => `<button class="sw c-${k}${color === k ? ' on' : ''}" data-act="g-pick" data-v="${k}" aria-label="${k}"></button>`).join('')}</div></div>
     ${s?.is_inbox ? '' : `<div class="field"><span>Put inside</span>${pickerHTML('g-parent', parent, { top: true, skip })}</div>`}
     <label class="field"><span>Claude project link (optional, adds an open-project button)</span><input class="inp" id="g-proj" value="${s?.project_uuid ? `https://claude.ai/project/${s.project_uuid}` : ''}" placeholder="claude.ai/project/…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -4007,7 +4126,7 @@ function openGroupForm(id, parentId, tier) {
     <p class="err" id="g-err"></p>
     <button class="btn" data-act="g-save" data-id="${s?.id || ''}">${s ? 'Save group' : 'Create group'}</button>
     ${s ? `<button class="btn ghost" data-act="sec-new-sub" data-id="${s.id}">${ICON.plus}Add a group inside this one</button>` : ''}
-    ${s && !s.is_inbox && !s.parent_id && !sysOf(s) ? `<div class="field"><span>Parent Project (makes this a sub-project; two levels at most)</span><div class="picker" id="g-pparent"><button class="pick${!parentProj(s) ? ' on' : ''}" data-act="pick" data-v="">None: a project of its own</button>${projects().filter((x) => okParentFor(s, x)).map((x) => `<button class="pick${parentProj(s) === x ? ' on' : ''}" data-act="pick" data-v="${esc(slugOf(x))}">${x.icon ? esc(x.icon) + ' ' : ''}${esc(x.name)}</button>`).join('')}</div></div>` : ''}
+    ${s && !s.is_inbox && !s.parent_id && !sysOf(s) ? `<div class="field"><span>Parent Project (makes this a sub-project; two levels at most)</span><div class="picker" id="g-pparent"><button class="pick${!parentProj(s) ? ' on' : ''}" data-act="pick" data-v="">None: a project of its own</button>${projects().filter((x) => okParentFor(s, x)).map((x) => `<button class="pick${parentProj(s) === x ? ' on' : ''}" data-act="pick" data-v="${esc(slugOf(x))}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
     ${s && !s.is_inbox && !s.parent_id ? `<button class="btn ghost" data-act="tier-menu" data-id="${s.id}">${ICON.stack}Tier: ${TIER_NAME[tierOf(s)]}</button>` : ''}
     ${s && !s.is_inbox && s.parent_id ? `<button class="btn ghost" data-act="sec-archive" data-id="${s.id}">${ICON.archive}Archive group</button>` : ''}${del}`);
   if (!s) setTimeout(() => $('#g-name')?.focus(), 350);
@@ -4016,7 +4135,7 @@ function saveGroup(id) {
   const s = id ? secById(id) : null;
   const name = $('#g-name').value.trim();
   if (!name) { $('#g-err').textContent = 'Give it a name.'; return $('#g-name').focus(); }
-  const icon = $('#g-icon-custom').value.trim() || val('g-icon') || null;
+  const icon = val('g-icon') || (s && s.icon && !EMOJIS.includes(s.icon) && $('#g-icon .emo.on')?.dataset.v !== '' ? s.icon : null);
   const color = val('g-color') || null;
   const projText = $('#g-proj').value.trim();
   const project_uuid = projText ? (projectIdFrom(projText) || (UUID_RE.test(projText) ? projText.toLowerCase() : null)) : null;
@@ -4034,8 +4153,12 @@ function saveGroup(id) {
     return;
   }
   const patch = { id: s.id, name: name.slice(0, 80), icon, color, project_uuid };
-  if ($('#g-home')) patch.home_chat_id = val('g-home') || null;
-  if ($('#g-pparent')) { const pp = val('g-pparent') || ''; if ((docOf(s).parent || '') !== pp) { const d = { ...docOf(s) }; if (pp) d.parent = pp; else delete d.parent; patch.doc = d; } }
+  if ($('#g-home')) {
+    patch.home_chat_id = val('g-home') || null;
+    const hc = patch.home_chat_id !== (s.home_chat_id || null) && chatById(patch.home_chat_id); // threads-75: picking one by hand makes it the current chat
+    if (hc?.chat_uuid) patch.doc = { ...docOf(s), sync: { ...syncOf(s), current_chat: hc.name, chat_url: `https://claude.ai/chat/${hc.chat_uuid}` } };
+  }
+  if ($('#g-pparent')) { const pp = val('g-pparent') || ''; if ((docOf(s).parent || '') !== pp) { const d = { ...(patch.doc || docOf(s)) }; if (pp) d.parent = pp; else delete d.parent; patch.doc = d; } }
   if ($('#g-sector')) { const sx = val('g-sector') || DEFAULT_SECTOR; if ((docOf(s).sector || DEFAULT_SECTOR) !== sx) { const d = { ...(patch.doc || docOf(s)) }; d.sector = sx; patch.doc = d; } }
   // threads-41: renaming a project keeps the old name as an alias, so chats that still use it find the project (slug stays the same).
   if (!s.parent_id && !s.is_inbox && !sysOf(s) && s.name && s.name.toLowerCase() !== patch.name.toLowerCase()) {
@@ -4075,9 +4198,9 @@ function deleteGroup(id, btn) {
 // Settings
 // threads-31: Settings looks like iPhone Settings: grouped rows with colored icons; each row opens its page.
 const SET_ROWS = [
-  [['theme', '🎨', '#5e5ce6', 'Look'], ['links', '🔗', '#0a84ff', 'Open Items With'], ['duo', '📱', '#30b0c7', 'iPhone Duo Layout']],
-  [['sync', '🔄', '#34c759', 'Sync'], ['connector', '🔌', '#ff9f0a', 'Threads Connector'], ['widget', '🧩', '#ff375f', 'Home Screen Widget']],
-  [['health', '🩺', '#ff453a', 'Health'], ['import', '📥', '#64d2ff', 'Import Chats']],
+  ['This Device', [['links', ICON.k_other, 'Open Chats With'], ['duo', ICON.phone, 'iPhone Duo Layout']]],
+  ['Threads', [['sync', ICON.sync, 'Sync'], ['connector', ICON.k_cowork, 'Claude Connector'], ['widget', ICON.grid, 'Home Screen Widget'], ['health', ICON.shipped, 'Reminders to Move Projects']]],
+  ['Rarely Needed', [['tools', ICON.stack, 'All Tools'], ['import', ICON.clip, 'Import']]],
 ];
 function setValue(k) {
   if (k === 'theme') return { auto: 'Auto', dark: 'Dark', light: 'Light' }[lookMode()];
@@ -4094,10 +4217,9 @@ function openSettings(page) {
     openSheet(`<button class="ios-back" data-act="settings">${ICON.back || '‹'}Settings</button>${all[page]}`);
     return;
   }
-  openSheet(`<h2>Settings</h2>${SET_ROWS.map((g) => `<div class="ios-group">${g.map(([k, ic, col, t]) => `<button class="ios-row" data-act="set-page" data-k="${k}"><span class="ios-ic" style="background:${col}">${ic}</span><span class="ios-t"><b>${t}</b></span><span class="ios-v">${esc(setValue(k))}</span>${ICON.chev}</button>`).join('')}</div>`).join('')}
-    <div class="ios-group"><button class="ios-row" data-act="sync"><span class="ios-ic" style="background:#34c759">🔄</span><span class="ios-t"><b>Sync Now</b></span>${ICON.chev}</button></div>
-    <div class="ios-group"><button class="ios-row danger" data-act="signout"><span class="ios-t"><b>Sign Out on This Device</b></span></button></div>
-    <p class="meta">${APP_VERSION}</p>`);
+  openSheet(`<h2>Settings</h2><div class="set-look" role="group" aria-label="Look">${[['auto', 'Auto'], ['dark', 'Dark'], ['light', 'Light']].map(([v, l]) => `<button class="${lookMode() === v ? 'on' : ''}" aria-pressed="${lookMode() === v}" data-act="look-set" data-v="${v}">${l}</button>`).join('')}</div>
+    ${SET_ROWS.map(([h, g]) => `<h3 class="set-h">${h}</h3><div class="set-g">${g.map(([k, ic, t]) => `<button class="set-r" data-act="set-page" data-k="${k}">${ic}<b>${t}</b><span>${esc(setValue(k))}</span></button>`).join('')}</div>`).join('')}
+    <div class="set-f"><button class="linkbtn" data-act="signout">Sign Out on This Device</button><span>${APP_VERSION}</span></div>`);
 }
 // Sectors (threads-41): one per Claude project. The id never changes; renaming keeps the old name as an alias.
 function openSectors() {
@@ -4105,7 +4227,7 @@ function openSectors() {
     <p class="muted">One per Claude project. Each holds that project's instructions, rules and context doc. Rename any time: old names keep working.</p>
     <button class="btn ghost" data-act="ai-paste">${ICON.plus}Paste an Update from Another AI</button>
     <div class="ios-group">${sectors().map((x) => { const n = sectorProjects(x.id).length;
-      return `<button class="ios-row" data-act="sector-edit" data-id="${esc(x.id)}"><span class="ios-ic" style="background:var(--field)">${esc(x.icon || '🗂️')}</span><span class="ios-t"><b>${esc(x.name)}</b><small class="muted sec-sub">${esc(x.claude_project ? 'Claude project: ' + x.claude_project : 'No Claude project yet')}${x.aliases?.length ? ' · was ' + esc(x.aliases.join(', ')) : ''}</small></span><span class="ios-v">${n} ${n === 1 ? 'Project' : 'Projects'}</span>${ICON.chev}</button>`; }).join('')}</div>`);
+      return `<button class="ios-row" data-act="sector-edit" data-id="${esc(x.id)}"><span class="ios-ic" style="background:var(--field)">${glyph(x.icon) || ICON.folder}</span><span class="ios-t"><b>${esc(x.name)}</b><small class="muted sec-sub">${esc(x.claude_project ? 'Claude project: ' + x.claude_project : 'No Claude project yet')}${x.aliases?.length ? ' · was ' + esc(x.aliases.join(', ')) : ''}</small></span><span class="ios-v">${n} ${n === 1 ? 'Project' : 'Projects'}</span>${ICON.chev}</button>`; }).join('')}</div>`);
 }
 function openSectorEdit(id) {
   const x = sectors().find((y) => y.id === id);
@@ -4158,13 +4280,13 @@ function settingsSections() {
       <div class="seg">${[['auto', 'Auto'], ['app', 'App link'], ['web', 'Web link']].map(([v, l]) => `<button class="${pref === v ? 'on' : ''}" data-act="link-set" data-v="${v}">${l}</button>`).join('')}</div>
     </section>
     <section class="set"><h3>iPhone Duo Layout</h3>
-      <p class="muted">This device only. Puts Home, Idea and Find in the strip under the clock, folded or open, either way round. Auto turns it on when the screen is Duo-sized${isDuoScreen() ? ' (this screen is)' : ''}.</p>
+      <p class="muted">This device only. Puts the menu next to the clock, folded or open, either way round. Auto turns it on when the screen is Duo-sized${isDuoScreen() ? ' (this screen is)' : ''}.</p>
       <div class="seg">${[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(([v, l]) => `<button class="${duoPref() === v ? 'on' : ''}" data-act="duo-set" data-v="${v}">${l}</button>`).join('')}</div>
       <p class="muted small" style="margin-top:8px">Screen Check: ${esc(S.screenCheck || `window ${innerWidth}×${innerHeight} · screen ${screen.width}×${screen.height}`)}</p>
       ${S.vpLog?.length ? `<p class="muted small" style="margin-top:6px;white-space:pre-wrap">${esc(S.vpLog.join('\n'))}</p>` : ''}
       <button class="btn ghost" data-act="copy-text" data-t="${esc([S.screenCheck, ...(S.vpLog || [])].join('\n'))}" data-msg="Screen Check copied">${ICON.copy}Copy Screen Check</button>
     </section>
-    <section class="set"><h3>Sync</h3><p class="muted">The Sync button copies <b>sync threads</b> and opens a new chat in your Builds project. Last sync: ${S.settings.sync?.last_synced ? ago(S.settings.sync.last_synced) : 'never'}.</p>
+    <section class="set"><h3>Sync</h3><button class="btn" data-act="sync">${ICON.sync}Sync Now</button><p class="muted">Builds update Threads by themselves, and it tidies up every night. Sync Now is for catching up. Last sync: ${S.settings.sync?.last_synced ? ago(S.settings.sync.last_synced) : 'never'}.</p>
       <label class="field"><span>Builds project link</span><input class="inp" id="bp-link" value="https://claude.ai/project/${esc(buildsProject())}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <button class="btn ghost" data-act="bp-save">Save Link</button>
       <button class="btn ghost" data-act="deep-all">${ICON.sync}Deep Sync All</button></section>
@@ -4181,7 +4303,8 @@ function settingsSections() {
     <section class="set"><h3>All tools</h3><p class="muted">Every tool across your projects, and which projects use it.</p>
       <button class="btn ghost" data-act="all-tools">${ICON.gear}See all tools</button></section>
     <section class="set"><h3>Import chats</h3><p class="muted">Paste a <b>sync threads</b> reply, a <b>sync &lt;project&gt;</b> reply, or an older chat list. Safe to import twice.</p>
-      <button class="btn ghost" data-act="import-open">${ICON.clip}Import</button></section>
+      <button class="btn ghost" data-act="import-open">${ICON.clip}Import</button>
+      <button class="btn ghost" data-act="add-link">${ICON.plus}Add a Chat Link</button></section>
     `);
   const keys = { 'Look': 'theme', 'Open items with': 'links', 'iPhone Duo Layout': 'duo', 'Sync': 'sync', 'Threads Connector': 'connector', 'Home Screen Widget': 'widget', 'Health': 'health', 'All tools': 'tools', 'Import chats': 'import' };
   const out = {};
@@ -4310,7 +4433,7 @@ function previewImport(text) {
   openSheet(`<h2>${r.items.length ? 'Ready to import' : 'Nothing new'}</h2>
     <div class="dup glass"><b>${r.items.length} new item${r.items.length === 1 ? '' : 's'}</b>${arch ? ` (${live} active, ${arch} straight to the archive)` : ''}${plan.rows.length ? `, plus <b>${plan.rows.length} new group${plan.rows.length === 1 ? '' : 's'}</b>` : ''}.
       ${r.skipped.length ? `<br><span class="muted">${r.skipped.length} already saved, skipped.</span>` : ''}${r.bad.length ? `<br><span class="muted" style="color:var(--danger)">${r.bad.length} had a bad link, skipped: ${esc(r.bad.join(', '))}</span>` : ''}</div>
-    ${r.items.length ? `<div class="imp-list">${Object.entries(byGroup).map(([g, list]) => `<h4>${esc(g)}</h4>${list.map((i) => `<div class="${i.archived ? 'arch' : ''}">${i.archived ? '🗄 ' : ''}${esc(i.name)}</div>`).join('')}`).join('')}</div>
+    ${r.items.length ? `<div class="imp-list">${Object.entries(byGroup).map(([g, list]) => `<h4>${esc(g)}</h4>${list.map((i) => `<div class="${i.archived ? 'arch' : ''}">${i.archived ? '' : ''}${esc(i.name)}</div>`).join('')}`).join('')}</div>
     <button class="btn" data-act="imp-go">Import ${r.items.length} item${r.items.length === 1 ? '' : 's'}</button>` : ''}
     <button class="btn ghost" data-act="import-open">Back</button>`);
 }
@@ -4341,12 +4464,6 @@ function runImport() {
 }
 
 // Clipboard banner + drag-and-drop from other apps
-function showBanner(text) {
-  const b = $('#banner');
-  if (!b) return;
-  b.innerHTML = `<div class="banner glass"><b>Add the link you just copied?</b><button class="add-btn" data-act="banner-add">Add</button><button class="x" data-act="banner-x" aria-label="Dismiss">×</button></div>`;
-  S.bannerText = text;
-}
 function hideBanner() { const b = $('#banner'); if (b) b.innerHTML = ''; }
 async function checkClipboard() {
   if (isIOS || !S.token || S.view !== 'main' || !navigator.clipboard?.readText || !navigator.permissions) return;
@@ -4363,9 +4480,6 @@ async function checkClipboard() {
       if (b) b.innerHTML = `<div class="banner glass"><b>${label}</b><button class="add-btn" data-act="banner-import">Review</button><button class="x" data-act="banner-x" aria-label="Dismiss">×</button></div>`;
       return;
     }
-    const r = parseLink(text);
-    if (r.error || dismissed.has(text) || S.chats.some((c) => sameItem(c, r))) return S.awaitPaste ? null : hideBanner();
-    showBanner(text);
   } catch {}
 }
 let dropDepth = 0;
@@ -4418,10 +4532,11 @@ const siblingsOn = (el, sel) => el.parentElement.querySelectorAll(sel).forEach((
 const A = {
   open: (el, ev) => {
     if (S.dragging) { ev.preventDefault(); return; }
-    if (String(el.dataset.id || '').startsWith('cur-')) { ev.preventDefault(); return openMissingChat(el.dataset.id.slice(4)); } // threads-52
+    const cur = String(el.dataset.id || '').startsWith('cur-') ? currentChat(secById(el.dataset.id.slice(4)) || {}) : null;
+    if (cur?.missing) { ev.preventDefault(); return openMissingChat(el.dataset.id.slice(4)); } // threads-52
     markOpened(el.dataset.id); if (el.dataset.await) awaitPaste('update');
     // iPhone home-screen apps load https links inside themselves, so try the Claude app first.
-    const c = chatById(el.dataset.id);
+    const c = cur || chatById(el.dataset.id);
     if (isIOS && linkPref() === 'auto' && c) { ev.preventDefault(); openInApp(linkFor(c, 'app'), linkFor(c, 'web')); }
     // threads-28: on the computer, the Claude app link gets a website backup (Chrome sometimes drops claude:// links).
     else if (!isIOS && c && linkMode() === 'app' && /^claude:/.test(linkFor(c, 'app') || '')) { ev.preventDefault(); openAppDesktop(linkFor(c, 'app'), linkFor(c, 'web')); }
@@ -4438,11 +4553,9 @@ const A = {
   },
   'add-nolink': () => showAddForm({ none: true }),
   'add-save': () => saveNew(),
-  'mc-builds': () => { closeSheet(); openBuilds(); },
-  'mc-paste': async (el) => { try { linkMissingChat(el.dataset.id, await navigator.clipboard.readText()); } catch { const e = $('#mc-err'); if (e) e.textContent = "Couldn't read the clipboard. Paste into the box instead."; $('#mc-text')?.focus(); } },
   chip: (el) => siblingsOn(el, '.chip'),
   pick: (el) => siblingsOn(el, '.pick'),
-  'g-pick': (el) => { siblingsOn(el, el.classList.contains('sw') ? '.sw' : '.emo'); if (el.classList.contains('emo')) $('#g-icon-custom').value = ''; },
+  'g-pick': (el) => { siblingsOn(el, el.classList.contains('sw') ? '.sw' : '.emo'); },
   'copy-link': async (el) => {
     const c = chatById(el.dataset.id);
     try { await navigator.clipboard.writeText(webLink(c)); dismissed.add(webLink(c)); toast('Link copied'); } catch { toast("Couldn't copy.", true); }
@@ -4660,7 +4773,6 @@ const A = {
   'link-set': (el) => { localStorage.setItem('threads.link', el.dataset.v); openSettings('links'); renderContent(); },
   signout: () => signOut(),
   'filter-clear': (el, ev) => { ev.preventDefault(); clearFilter(); },
-  'banner-add': () => { const t = S.bannerText; openAdd(); handleAddText(t); },
   'banner-x': () => { if (S.bannerText) dismissed.add(S.bannerText); S.awaitPaste = null; sessionStorage.removeItem('threads.await'); hideBanner(); },
 };
 document.addEventListener('click', (ev) => {
@@ -4686,7 +4798,6 @@ document.addEventListener('input', (ev) => {
     return t.id === 'add-text' ? showAddForm(r) : applyLink(t.dataset.id, v);
   }
   if (t.id === 'de-now' || t.id === 'de-next') counts();
-  if (t.id === 'g-icon-custom' && t.value.trim()) $$('#g-icon .emo').forEach((b) => b.classList.remove('on'));
   const c = (S.view === 'detail' || S.panel) && chatById(S.detailId);
   if (!c) return;
   if (t.id === 'd-name' && !CSS.supports?.('field-sizing', 'content')) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
@@ -4921,6 +5032,17 @@ function threadColors() {
 }
 const tCls = (s) => colorCls(threadColors()[rootProj(s).id] || colorOf(s) || 'slate');
 // Sub-projects live on their parent's page while the parent is in Building too.
+// threads-75: On Hold has an order. 1 = Pick This Up Next.
+const rankOf = (s) => +docOf(s).hold_rank || 0;
+const holdList = () => projectsIn('hold').filter(rankOf).sort((a, b) => rankOf(a) - rankOf(b));
+function holdNext(id) {
+  const s = secById(id); if (!s || tierOf(s) !== 'hold') return;
+  closeSheet();
+  const old = holdList(), before = [...new Set([s, ...old])].map((x) => [x, x.doc]), list = [s, ...old.filter((x) => x !== s)];
+  list.forEach((x, i) => { x.doc = { ...docOf(x), hold_rank: i + 1 }; });
+  const save = () => { renderContent(); push([{ op: 'patch', table: 'sections', rows: before.map(([x]) => ({ id: x.id, doc: x.doc || {} })) }]); };
+  save(); toastUndo(`${s.name} is next up`, () => { before.forEach(([x, d]) => { x.doc = d; }); save(); });
+}
 const homeList = () => deckList().filter((s) => { const p = parentProj(s); return !p || tierOf(p) !== 'building'; });
 const lastProj = () => { const id = localStorage.getItem('threads.lastProj'), s = id && secById(id); return s && !s.is_inbox && !sysOf(s) ? s : homeList()[0] || null; };
 
@@ -4969,18 +5091,19 @@ function rowLine(s) {
   if (onYou(s)) return [tryText(s), ''];
   return [cap1(youify(normDoc(s).now || normDoc(s).next || 'Nothing yet')), ''];
 }
+const verOf = (s) => { const y = syncOf(s); return y.build ? String(y.build_n ?? (String(y.build).match(/(\d+)$/) || [])[1] ?? '') : ''; };
 function homeRow(s) {
   const sel = split() && S.route === 'project' && (S.pid === s.id || rootProj(secById(S.pid) || s) === s), [l, c] = rowLine(s);
-  return `<button class="hr${sel ? ' on' : ''}${tCls(s)}" data-act="proj" data-id="${s.id}"${sel ? ' aria-current="true"' : ''}>${gIcon(s)}<span class="hr-t"><span class="hr-n"><b>${esc(s.name)}</b>${isFresh(s) && !sel ? '<span class="new-t">New</span>' : ''}<span class="st30" aria-hidden="true">${ticks(s, 6, 3, 22)}</span></span><span class="hr-l ${c}">${esc(l)}</span></span></button>`;
+  return `<button class="hr${sel ? ' on' : ''}${c === 'bad' ? ' down' : ''}${tCls(s)}" title="${esc(s.name)}" aria-label="${esc(s.name)}" data-act="proj" data-id="${s.id}"${sel ? ' aria-current="true"' : ''}>${gIcon(s)}<span class="hr-t"><span class="hr-n"><b>${esc(s.name)}</b>${verOf(s) ? `<span class="vn">${esc(verOf(s))}</span>` : ''}${isFresh(s) && !sel ? '<span class="new-t">New</span>' : ''}<span class="st30" aria-hidden="true">${ticks(s, 6, 3, 22)}</span></span><span class="hr-l ${c}">${esc(l)}</span></span></button>`;
 }
 function listHTML() {
-  const list = homeList(), n = projects().length, sh = projectsIn('shipped').length, id = ideasList().length;
+  const list = homeList(), n = projects().length, sh = projectsIn('shipped').length, id = ideasList().length, nx = holdList()[0];
   const chk = queueChecks().filter(({ s }) => !list.includes(s)); // changes still sitting on projects that aren't in the list
-  return `<header class="hm-h"><h1>Building</h1>${desk() ? `<button class="hm-t" data-act="go" data-r="say">Idea</button><button class="hm-t" data-act="go" data-r="shelf">Find</button>` : ''}
-      <button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">${ICON.gear}</button>${split() ? `<button class="icon-btn side-tog" data-act="side-cycle" aria-label="Hide the list" title="Hide the list">${ICON.sidebar}</button>` : ''}</header>
+  return `<header class="hm-h"><h1>Building</h1>${desk() ? `<button class="hm-t" data-act="go" data-r="shelf">Find</button><button class="hm-t" data-act="go" data-r="say">Ideas${id ? `<i class="bdg">${id}</i>` : ''}</button>
+      <button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">${ICON.gear}</button>` : ''}${split() ? `<button class="icon-btn side-tog" data-act="side-cycle" aria-label="Hide the list" title="Hide the list">${ICON.sidebar}</button>` : ''}</header>
     <div class="hm-list">${list.map(homeRow).join('') || '<p class="hm-none">Nothing in Building. Open Find and move a project here.</p>'}
     ${chk.map(({ s, n: k }) => `<button class="hr${tCls(s)}" data-act="proj" data-id="${s.id}">${gIcon(s)}<span class="hr-t"><span class="hr-n"><b>${esc(s.name)}</b></span><span class="hr-l">${k} change${k === 1 ? '' : 's'} still waiting</span></span></button>`).join('')}</div>
-    <button class="hm-all" data-act="go" data-r="shelf"><span>All ${n} Projects</span><small>${sh} shipped${id ? `, ${id} idea${id === 1 ? '' : 's'}` : ''}</small></button>`;
+    <button class="hm-all" data-act="go" data-r="shelf"><span>All ${n} Projects</span><small>${nx ? `Next up: ${esc(nx.name)}` : `${sh} shipped`}</small></button>`;
 }
 const homeHTML = () => `<div class="page hm">${listHTML()}</div>`;
 function renderSide() {
@@ -4995,7 +5118,9 @@ const PSEC = [['history', 'History'], ['docs', 'Docs'], ['chats', 'Chats'], ['li
 S.psec = (() => { try { return localStorage.getItem('threads.psec') || 'history'; } catch { return 'history'; } })();
 function projectHTML(s) {
   const sy = syncOf(s), d = normDoc(s), app = projLink(s, 'live'), tier = tierOf(s), par = parentProj(s), lv = liveOf(s), n = (sy.builds || []).length, last = buildDate(s);
-  const pace = sy.build ? `Build ${sy.build_n ?? String(sy.build).replace(/^.*-(\d+)$/, '$1')}${last ? `, ${dayWord(last)}` : ''}` : n ? `${n} builds` : 'No builds yet';
+  const vn = sy.build ? sy.build_n ?? (String(sy.build).match(/(\d+)$/) || [])[1] : null, when = last ? dayWord(last) : '';
+  const cc = currentChat(s), nq = queuedOf(s).length, href = cc && linkFor(cc);
+  const go2 = `<div class="go2">${cc ? `<a class="pb pri" href="${esc(href || '#')}"${linkTarget()} data-act="open" data-id="${cc.id}"><b>Continue Build Chat</b><small>${esc(cc.name)}</small></a>` : ''}<button class="pb${cc ? '' : ' pri'}" data-act="build-go" data-id="${s.id}"><b>Start New Build Chat</b><small>${nq ? `Takes ${nq} change${nq === 1 ? '' : 's'} with it` : 'Copies the prompt'}</small></button></div>`;
   const q = queueChecks().find((x) => x.s === s);
   const note = (t, b = '', c = '') => `<div class="note ${c}"><span>${t}</span>${b}</div>`;
   const notes = [
@@ -5018,8 +5143,9 @@ function projectHTML(s) {
   return `<div class="page pg${tCls(s)}">
     <header class="pg-h">${split() ? '' : `<button class="icon-btn" data-act="go" data-r="home" aria-label="Back to the list">${ICON.back}</button>`}<h1>${esc(s.name)}</h1>
       <button class="icon-btn" data-act="pj-actions" data-id="${s.id}" aria-label="More for ${esc(s.name)}" title="More">${ICON.more}</button>${app ? `<a class="pb" href="${esc(app.url)}" target="_blank" rel="noopener" data-act="open-app" data-id="${s.id}">Open App</a>` : ''}</header>
-    <div><div class="big30" role="img" aria-label="Builds in the last 30 days">${ticks(s, 8, 4, 44)}</div>
-      <div class="pg-m"><span>${esc(pace)}</span><button data-act="tier-menu" data-id="${s.id}" title="Move it">${TIER_NAME[tier]}${ICON.chev}</button>${par ? `<button data-act="proj" data-id="${par.id}">Part of ${esc(par.name)}</button>` : ''}</div></div>
+    <div class="vr">${vn != null ? `<div class="ver" aria-label="Version ${esc(vn)}"><small>Version</small><b>${esc(vn)}</b></div>` : ''}<div class="vr-r"><div class="big30" role="img" aria-label="Builds in the last 30 days">${ticks(s, 8, 4, 44)}</div>
+      <div class="pg-m"><span>${esc(when ? `Built ${when}` : n ? `${n} builds` : 'No builds yet')}</span><button data-act="tier-menu" data-id="${s.id}" title="Move it">${TIER_NAME[tier]}${ICON.chev}</button>${par ? `<button data-act="proj" data-id="${par.id}">Part of ${esc(par.name)}</button>` : ''}</div></div></div>
+    ${go2}
     ${notes}${next}${parts}
     <div class="pg-c">${changesHTML(s)}
       <section><div class="tabs" role="tablist">${PSEC.map(([k, l]) => `<button role="tab" aria-selected="${k === sec}" data-act="psec" data-k="${k}">${l}</button>`).join('')}</div><div class="tab-b">${PTAB[sec](s)}</div></section></div></div>`;
@@ -5027,23 +5153,29 @@ function projectHTML(s) {
 const changeTitle = (s) => (syncOf(s).build ? `Changes for ${s.name} ${nextBuildN(s)}` : 'Changes');
 function changesHTML(s) {
   const id = s.id, qs = queuedOf(s), all = [...qs, ...plansOf(s)], SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const row = (x) => { const p = S.qpCount[x.id], sub = [x.sent_at ? (x.sent_to ? `In ${esc(shortName({ name: x.sent_to }))}` : `Sent ${esc(ago(x.sent_at))}`) : '', p ? `${p} screenshot${p === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
-    return `<div class="ch"><button class="ch-t" data-act="q-edit" data-id="${id}" data-pid="${esc(x.id)}" title="Edit"><span>${esc(strip(x.text))}</span>${sub ? `<small>${sub}</small>` : ''}</button><button class="pb sm" data-act="q-when" data-id="${id}" data-pid="${esc(x.id)}" aria-pressed="${!!x.queued}" title="${x.queued ? 'Goes into the next build' : 'Saved for later'}">${x.queued ? 'Now' : 'Later'}</button></div>`; };
+  const row = (x) => { const p = S.qpCount[x.id], sub = [BY[byOf(x)], x.sent_at ? (x.sent_to ? `in ${esc(shortName({ name: x.sent_to }))}` : `sent ${esc(ago(x.sent_at))}`) : x.added ? esc(ago(x.added)) : '', p ? `${p} screenshot${p === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+    return `<div class="ch"><button class="ch-t" data-act="q-edit" data-id="${id}" data-pid="${esc(x.id)}" title="See the detail"><span>${esc(shortChange(x))}</span><small>${sub}</small></button><button class="pb sm" data-act="q-when" data-id="${id}" data-pid="${esc(x.id)}" aria-pressed="${!!x.queued}" title="${x.queued ? 'Goes into the next build' : 'Saved for later'}">${x.queued ? 'Now' : 'Later'}</button></div>`; };
   const dn = S.qpCount[`draft-${id}`], fin = (docOf(s).queue_done || []).slice(0, 8), pics = qs.some((p) => S.qpCount[p.id]);
   if (!S.qpSeen?.[id]) { (S.qpSeen ||= {})[id] = 1; setTimeout(() => qpRefresh(s), 0); }
   return `<section class="chg"><h2 class="nt">${esc(changeTitle(s))}</h2>${all.map(row).join('')}
     <div class="box"><textarea id="q-text-${id}" data-qdraft="${id}" rows="1" maxlength="4000" aria-label="What should change?" placeholder="What should change?">${esc(S.qDraft[id] || '')}</textarea>
       <div class="box-b"><button class="pb" data-act="qp-add" data-key="draft-${id}">${dn ? `${dn} Photo${dn === 1 ? '' : 's'}` : 'Photo'}</button>${SR ? `<button class="pb mic-btn" data-act="mic" data-target="q-text-${id}" data-idle="Mic"><span class="mic-dot"></span><b>Mic</b></button>` : ''}<button class="pb" data-act="q-add" data-id="${id}">Add</button></div></div>
-    <button class="pb pri" data-act="build-go" data-id="${id}">${qs.length ? `Start Build With ${qs.length} Change${qs.length === 1 ? '' : 's'}` : syncOf(s).build ? 'Start Build' : 'Start the First Build'}</button>
     ${pics && navigator.share ? `<button class="pb" data-act="q-share" data-id="${id}">Share With Screenshots</button>` : ''}
     ${qs.some((p) => p.sent_at) && !queueChecks().some((x) => x.s === s && x.kind === 'sent') ? `<p class="muted">Already built them? <button class="linkbtn" data-act="q-done" data-id="${id}">Mark Done</button></p>` : ''}
-    ${fin.length ? `<details class="q-fin" data-det="qfin-${id}"${S.openDet.has(`qfin-${id}`) ? ' open' : ''}><summary>Checked Off (${fin.length})</summary>${fin.map((x) => `<div class="ch"><span class="ch-t"><span>${esc(clip(strip(x.text), 80))}</span><small>${esc(x.build || ago(x.at))}</small></span><button class="pb sm" data-act="q-back" data-id="${id}" data-pid="${esc(x.id)}">Put Back</button></div>`).join('')}</details>` : ''}</section>`;
+    ${fin.length ? `<details class="q-fin" data-det="qfin-${id}"${S.openDet.has(`qfin-${id}`) ? ' open' : ''}><summary>Checked Off (${fin.length})</summary>${fin.map((x) => `<div class="ch"><span class="ch-t"><span>${esc(shortChange(x))}</span><small>${esc(x.build || ago(x.at))}</small></span><button class="pb sm" data-act="q-back" data-id="${id}" data-pid="${esc(x.id)}">Put Back</button></div>`).join('')}</details>` : ''}</section>`;
 }
+// threads-75: a change shows a few words and who added it; tapping it opens the detail.
+const shortChange = (p) => { if (p.title) return p.title;
+  const t = strip(p.text), first = t.split(/[.!?:;,(\n]\s*|\s[–—-]\s/).find((x) => x.trim().split(/\s+/).length > 1) || t; return ideaTitle(first).replace(/(\s+(a|an|and|as|at|but|by|for|from|how|in|into|is|it|its|of|on|or|out|so|that|the|to|too|with))+$/i, ''); };
+const byOf = (p) => p.by || (p.from ? 'claude' : p.queued ? 'app' : 'claude'); // older ones: queued = typed in the app, saved = a chat
+const BY = { app: 'You, in Threads', shortcut: 'You, by Voice Shortcut', claude: 'Claude, From a Chat' };
 const PTAB = {
   history(s) {
     const all = (syncOf(s).builds || []).slice().sort((a, b) => (b.n ?? 0) - (a.n ?? 0)), open = S.histAll === s.id, list = open ? all : all.slice(0, 6);
     if (!all.length) return '<p class="muted">Builds show up here once a chat ships one.</p>';
-    return `<div>${list.map((b) => `<div class="h1r"><b>${b.n ?? ''}</b><span>${esc(clip(strip(b.summary || '').replace(/^[a-z0-9-]+-\d+\s*[:—-]\s*/i, ''), open ? 240 : 100))}</span><small>${esc(fmtDate(b.date))}</small></div>`).join('')}</div>${all.length > 6 ? `<button class="moreb" data-act="hist-all" data-id="${s.id}">${open ? 'Show Less' : `All ${all.length} Builds`}</button>` : ''}`;
+    const line = (b) => { const t = strip(b.summary || '').replace(/^[a-z0-9-]+-\d+\s*[:—-]\s*/i, ''), first = t.split(/[.:;,(]\s*|\s[–—-]\s/)[0], sh = clip(first.length > 7 ? first : t, 46), h = `<b>${b.n ?? ''}</b><span>${esc(cap1(sh))}</span><small>${esc(fmtDate(b.date))}</small>`;
+      return sh === t ? `<div class="h1r">${h}</div>` : `<details class="h1d"><summary class="h1r">${h}</summary><p>${esc(cap1(t))}</p></details>`; };
+    return `<div>${list.map(line).join('')}</div>${all.length > 6 ? `<button class="moreb" data-act="hist-all" data-id="${s.id}">${open ? 'Show Less' : `All ${all.length} Builds`}</button>` : ''}`;
   },
   docs: (s) => docsList(slugOf(s)),
   chats: (s) => TAB.chats(s),
@@ -5063,9 +5195,11 @@ function queueWhen(id, pid) {
   const s = secById(id); if (!s) return;
   setDoc(s, { plans: allPlansOf(s).map((p) => { if (String(p.id) !== String(pid)) return p; const { queued, sent_at, sent_to, ...r } = p; return queued ? { ...r, for: nextChatTitle(s) } : { ...r, queued: true }; }) }, true);
 }
+// threads-75: the new chat makes itself the current one and hands Threads its own real link, so Joe never pastes one.
+const claimLine = (s) => `First, make this chat ${s.name}'s current build chat: name it "${nextChatTitle(s)}", then call threads_update_project for ${s.name} with current_chat "${nextChatTitle(s)}", updates_in_chat 0 and chat_link set to this chat's real link (read_conversation with conversation_id "current" returns it; never build or guess one).`;
 function buildPrompt(s) {
   if (!syncOf(s).build) return handoffFor(s);
-  const head = `I want to make an update to ${s.name}. Read claude/builds-playbook.md first, then get this project's context from Threads.`;
+  const head = `I want to make an update to ${s.name}. Read claude/builds-playbook.md first, then get this project's context from Threads.\n\n${claimLine(s)}`;
   if (queuedOf(s).length) return `${head}\n\n${queuePrompt(s)}`;
   const app = projLink(s, 'live'), now = normDoc(s).now;
   return `${head}\n\n${s.name}${app ? ` (${app.url})` : ''}, latest build ${syncOf(s).build}.${now ? ` Where it stands: ${youify(now)}` : ''}\n\nI'll tell you what I want to change next.`;
@@ -5085,13 +5219,15 @@ S.say = { text: '', to: 'new' };
 function sayHTML() {
   const list = homeList(), to = S.say.to, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const rest = projects().filter((s) => !list.includes(s) && tierOf(s) !== 'archived').sort((a, b) => a.name.localeCompare(b.name)), other = rest.some((s) => s.id === to);
-  return `<div class="page say"><h1>What's the Idea?</h1>
+  const ideas = ideasList();
+  return `<div class="page say"><h1>Ideas</h1>
     <div class="box"><textarea id="say-text" data-keep="1" maxlength="4000" aria-label="What's the idea?" placeholder="Type it or say it">${esc(S.say.text)}</textarea>
       ${SR ? '<div class="box-b"><button class="pb mic-btn" data-act="mic" data-target="say-text" data-idle="Mic"><span class="mic-dot"></span><b>Mic</b></button></div>' : ''}</div>
     <div><h2>Where It Goes</h2><div class="chips"><button class="cp${to === 'new' ? ' on' : ''}" data-act="say-to" data-id="new" aria-pressed="${to === 'new'}"><span>Brand New App</span></button>
       ${list.map((s) => `<button class="cp${to === s.id ? ' on' : ''}" data-act="say-to" data-id="${s.id}" aria-pressed="${to === s.id}">${gIcon(s)}<span>${esc(s.name)}</span></button>`).join('')}
       <select class="cp${other ? ' on' : ''}" id="say-other" aria-label="Another project"><option value="">Another Project</option>${rest.map((s) => `<option value="${s.id}"${to === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div></div>
-    <div class="say-b">${to === 'new' ? '<button class="pb" data-act="say-start">Start It Now</button>' : ''}<button class="pb pri" data-act="say-save">${to === 'new' ? 'Save for Later' : 'Add the Change'}</button></div></div>`;
+    <div class="say-b">${to === 'new' ? '<button class="pb" data-act="say-start">Start It Now</button>' : ''}<button class="pb pri" data-act="say-save">${to === 'new' ? 'Save for Later' : 'Add the Change'}</button></div>
+    ${ideas.length ? `<div><h2>Saved Ideas</h2><div class="dn">${ideas.map(ideaRow).join('')}</div></div>` : ''}</div>`;
 }
 function saySave() {
   if (S.rec) { try { S.rec.stop(); } catch {} }
@@ -5101,11 +5237,11 @@ function saySave() {
     const ideas = ensureSys('ideas');
     const c = { id: uid(), section_id: ideas.id, name: ideaTitle(text), chat_uuid: null, kind: 'other', url: null, notes: text, todos: [], position: Math.min(0, ...S.chats.filter((x) => x.section_id === ideas.id).map((x) => x.position)) - 1, pinned: false, pin_position: null, archived_at: null, last_opened_at: null, created_at: nowISO() };
     S.chats.push(c); push([{ op: 'upsert', table: 'chats', row: c }]);
-    S.say.text = ''; go('triage'); return toast(`Saved ${c.name} to Ideas`);
+    S.say.text = ''; renderTop(); renderContent(); return toast(`Saved ${c.name} to Ideas`);
   }
   const s = secById(S.say.to); if (!s) return;
   S.say = { text: '', to: 'new' };
-  setDoc(s, { plans: [...allPlansOf(s), { id: uid(), text, added: nowISO(), for: nextChatTitle(s), from: '', queued: true }] }, true);
+  setDoc(s, { plans: [...allPlansOf(s), { id: uid(), text, by: 'app', added: nowISO(), for: nextChatTitle(s), from: '', queued: true }] }, true);
   openProject(s.id); toast(`Added to ${s.name}`);
 }
 
@@ -5116,8 +5252,12 @@ function findResults(raw) {
   const q = raw.trim().toLowerCase(), grp = (t, h) => (h ? `<section><h2>${t}</h2><div class="chips">${h}</div></section>` : '');
   if (!q) {
     const nn = namingCount(), b = (act, x, l) => `<button class="cp" data-act="${act}" ${x}><span>${l}</span></button>`;
-    return TIERS.map(([t, l], i) => grp(l, projectsIn(t).map(findChip).join('')) + (i ? '' : grp('Ideas', ideasList().map((c) => b('detail', `data-id="${c.id}"`, esc(ideaName(c)))).join('') + b('go', 'data-r="triage"', nn ? `Inbox, ${nn} to Sort` : 'Inbox')))).join('')
-      + grp('Everything Else', b('go', 'data-r="phone"', 'Widgets and Home Screens') + ['general', 'shortcuts', 'sync'].map((k) => b('sys', `data-k="${k}"`, SYSTEM[k].name)).join('') + b('go', 'data-r="archive"', 'Archived Chats') + b('add-link', '', 'Add a Chat Link') + b('sec-new', '', 'Add a Project'));
+    const holds = holdList(), hold = holds.length ? `<div class="holds">${holds.map((s, i) => `<button class="hold${i ? '' : ' nx'}${tCls(s)}" data-act="proj" data-id="${s.id}"><b>${i + 1}</b>${gIcon(s)}<span>${esc(s.name)}</span>${i ? '' : '<small>Pick This Up Next</small>'}</button>`).join('')}</div>` : '';
+    const chips = (t) => projectsIn(t).filter((s) => t !== 'hold' || !rankOf(s)).map(findChip).join('');
+    const sec = (t, l) => { const c = chips(t), h = t === 'hold' ? hold : ''; return c || h ? `<section><h2>${l}</h2>${h}${c ? `<div class="chips"${h ? ' style="margin-top:10px"' : ''}>${c}</div>` : ''}</section>` : ''; };
+    return TIERS.map(([t, l]) => sec(t, l)).join('')
+      + grp('Ideas', ideasList().map((c) => b('detail', `data-id="${c.id}"`, esc(ideaName(c)))).join('') + b('go', 'data-r="triage"', nn ? `Chats to Sort, ${nn}` : 'Chats to Sort'))
+      + grp('Everything Else', b('go', 'data-r="phone"', 'Widgets and Home Screens') + ['general', 'shortcuts', 'sync'].map((k) => b('sys', `data-k="${k}"`, SYSTEM[k].name)).join('') + b('go', 'data-r="archive"', 'Archived Chats') + b('sec-new', '', 'Add a Project'));
   }
   const ps = projects().filter((s) => s.name.toLowerCase().includes(q) || slugOf(s).includes(q) || (docOf(s).aliases || []).some((a) => String(a).toLowerCase().includes(q)));
   const cs = active().filter((c) => `${c.name || ''} ${c.notes || ''}`.toLowerCase().includes(q)).sort((a, b) => String(b.claude_updated_at || b.last_opened_at || b.created_at).localeCompare(String(a.claude_updated_at || a.last_opened_at || a.created_at))).slice(0, 40);
@@ -5127,7 +5267,7 @@ const shelfHTML = () => `<div class="page find"><input class="find-i" id="find-q
 function openSearch() { S.findQ = ''; go('shelf'); setTimeout(() => $('#find-q')?.focus(), 30); }
 
 // ---------- header, buttons ----------
-const ROUTE_T = { triage: 'Inbox', archive: 'Archived Chats', phone: 'Widgets and Home Screens' };
+const ROUTE_T = { triage: 'Chats to Sort', archive: 'Archived Chats', phone: 'Widgets and Home Screens' };
 function renderTop() {
   const top = $('#mtop'); if (!top) return;
   document.body.classList.toggle('v-detail', S.view === 'detail');
@@ -5140,14 +5280,17 @@ function renderTabbar() {
   const el = $('#tabbar'); if (!el) return;
   if (desk()) { el.innerHTML = ''; return; }
   const r = ['home', 'project'].includes(S.route) ? 'home' : S.route === 'say' ? 'say' : 'shelf';
-  const tabs = [['home', ICON.home, 'Home'], ['say', ICON.plus, 'Idea'], ['shelf', ICON.search, 'Find']].map(([k, ic, l]) => `<button class="tb${r === k ? ' on' : ''}" data-act="go" data-r="${k}"${r === k ? ' aria-current="page"' : ''}>${ic}<span>${l}</span></button>`).join('');
+  const n = ideasList().length;
+  const tabs = [['home', ICON.home, 'Home'], ['shelf', ICON.search, 'Find'], ['say', glyph('💡'), 'Ideas']].map(([k, ic, l]) => `<button class="tb${r === k ? ' on' : ''}" data-act="go" data-r="${k}"${r === k ? ' aria-current="page"' : ''}>${ic}<span>${l}</span>${k === 'say' && n ? `<i aria-label="${n} saved">${n}</i>` : ''}</button>`).join('')
+    + `<button class="tb" data-act="settings">${ICON.gear}<span>Settings</span></button>`;
   if (!duo()) { el.innerHTML = tabs; return; }
   const old = el.querySelector('.duo-pill');
-  if (old) { old.querySelectorAll('.tb').forEach((b) => b.classList.toggle('on', b.dataset.r === r)); duoGlassMove(old); return; }
-  el.innerHTML = `<div class="duo-pill"><div class="duo-glass"></div>${tabs}</div>`;
+  if (old && old.dataset.n === String(n)) { old.querySelectorAll('.tb').forEach((b) => b.classList.toggle('on', b.dataset.r === r)); duoGlassMove(old); return; }
+  el.innerHTML = `<div class="duo-pill" data-n="${n}"><div class="duo-glass"></div>${tabs}</div>`;
   duoGlass(el.querySelector('.duo-pill'));
 }
 Object.assign(A, {
+  'hold-next': (el) => holdNext(el.dataset.id),
   psec: (el) => { S.psec = el.dataset.k; localStorage.setItem('threads.psec', S.psec); renderContent(); },
   'hist-all': (el) => { S.histAll = S.histAll === el.dataset.id ? null : el.dataset.id; renderContent(); },
   off: (el) => { const b = $(`#q-text-${el.dataset.id}`); if (b) { b.focus(); b.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); } },
@@ -5160,7 +5303,7 @@ Object.assign(A, {
   'voice-idea': () => go('say'),
   'new-idea': () => { S.say.to = 'new'; go('say'); },
   add: () => go('say'),
-  'look-set': (el) => { localStorage.setItem('threads.lookmode', el.dataset.v); applyTheme(); openSettings('theme'); },
+  'look-set': (el) => { localStorage.setItem('threads.lookmode', el.dataset.v); applyTheme(); openSettings(); },
 });
 document.addEventListener('input', (e) => {
   if (e.target.id === 'say-text') S.say.text = e.target.value;

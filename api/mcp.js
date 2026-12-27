@@ -3,7 +3,7 @@
 // The key in the URL is the password. Wrong or missing key → 404, so the endpoint stays hidden.
 // It only touches Threads' own tables, and every write goes through the same secret stripping as the app.
 import { safeEqual, body } from './_lib/auth.js';
-import { applySync, status, savePlan, moveTier, clearQueue, pickUp, WAITING_NOTE } from './_lib/apply.js';
+import { applySync, status, savePlan, moveTier, clearQueue, pickUp, rankHold, chatLinkMissing, WAITING_NOTE } from './_lib/apply.js';
 import { syncDocs } from './_lib/docs.js';
 import { getRegistry, getContext, writeUpdate, logSession } from './_lib/hub.js';
 import { APP_VERSION } from './_lib/version.js';
@@ -14,10 +14,12 @@ const INSTRUCTIONS = `Threads is Joe's dashboard for his Builds projects. Keep i
 - When Joe says "sync threads", "sync <project>" or "deep sync <project>", build the threads_sync v2 payload as the threads-sync skill describes and send it with threads_apply_sync instead of replying with a JSON block.
 - Use threads_status to see where projects stand before suggesting what to work on.
 - When Joe says "sync docs", read every doc in the Builds project and send them with threads_sync_docs (full text; Threads files each under its project). After a build changes a project's docs, send just those docs.
-- Tiers (Building, Shipped, On Hold, Backlog, Archived): move a project with threads_update_project's "tier" ONLY when Joe asks ("move Bars to Shipped") or says yes when you offer (e.g. when a project is done: "Want me to move it to Shipped?"). Never move one on your own initiative, never in a sync. Say what moved; Threads shows Joe an Undo.
+- Tiers (Building, Shipped, On Hold, Backlog, Archived): move a project with threads_update_project's "tier" when it's obvious from what Joe said ("I'm done with this", "let's work on Cour", "move Bars to Shipped"), then tell him in one line; Threads shows him an Undo. If it's a guess, ask first. Never in a sync.
+- On Hold has an order: threads_update_project's "hold_order" (1 = Pick This Up Next). Change it when Joe says what he wants to pick up next.
+- CHAT LINKS (threads-75): Threads' Continue Build Chat button opens the project's current chat, so it needs that chat's real link. Whenever you send current_chat, send chat_link too. Read it with the past-chats tool read_conversation, conversation_id "current", max_turns 1: the url it returns is this chat's own link and it works from the first message. Never build or guess a link, and never ask Joe to paste one. If that tool isn't there, leave chat_link out.
 - Sub-projects: a project can sit under a parent project (two levels at most: Build Screen is under Phone Setup; Pocket and Remember This are under Build Screen). If a sync finds a project or chat that looks like it belongs under another project, ask Joe which project is the parent and recommend one; only after he confirms, send "parent" (the parent's slug) on that project.
 - Inbox: in a sync, a chat you're sure about gets "project" (or "folder": general / ideas / shortcuts) and is filed automatically. A chat you're unsure about gets "home" (a project name or folder) plus a short "home_why", so Joe can file it with one tap in Threads → Inbox. Only the naming is left to Joe.
-- When Joe brings up an idea for a project outside that project's current build chat, ask whether he's working on it now or saving it for later. For later, save it with threads_save_plan (it lands in the project's Plans and goes into the next build chat's handoff).
+- When Joe brings up an idea for a project outside that project's current build chat, ask whether he's working on it now or saving it for later. For later, save it with threads_save_plan, with a short title of a few words (it lands in the project's Plans and goes into the next build chat's handoff).
 - QUEUE FIRST (threads-71): whenever Joe starts or continues work on any of his apps (North, Drift, Ladder, any project; scope chat, build chat or a quick "I want to change X"), in any Claude project, look at what's waiting on it BEFORE anything else: threads_get_context with the project, which returns queued_changes and plans with ids. Tell him in one short line what's queued, then add the queued changes to the scope or the current build unless he says otherwise. Ask only about ones that are garbled or unclear. Mention saved plans that fit. Then claim the chat with threads_update_project (current_chat); its reply repeats what's waiting.
 - Clear what's handled, every time: once an item has shipped (in a scope chat: once it's in the scope doc), or Joe drops it, call threads_clear_queue with its id (works for queued changes and plans). Never clear something that wasn't handled. Before you say a build is done, check nothing you built is still listed.
 - Threads Hub (threads-42): Threads is Joe's one brain across sectors (Builds, Liftoff, Personal, Money). Before working, pull context with threads_get_context (a project, or a sector). If a project has AI updates waiting, pick them up first. When another AI's work (or yours outside a Builds build chat) finishes something on a project, save it with threads_write_update. Log each working session once with threads_log_session (write_update already logs one, so don't do both for the same work). threads_get_registry lists the sectors, their Claude project instructions and their projects.
@@ -42,11 +44,13 @@ const TOOLS = [
         now: s('One short line (under 90 characters): where the project stands. Threads talks to Joe, so say "you", not "Joe".'),
         next: s('One short line (under 90 characters): the single next step. Say "you", not "Joe" (e.g. "You test it on the Duo").'),
         next_owner: s('"joe" if the next step is Joe\'s (deploy, test, answer), "claude" if it\'s building.', { enum: ['joe', 'claude'] }),
-        tier: s('Optional: move the project to this tier: Building, Shipped, On Hold, Backlog or Archived. ONLY when Joe asked for it ("move Bars to Shipped") or said yes when you offered. Never on your own. Tell him what moved.'),
+        tier: s('Optional: move the project to this tier: Building, Shipped, On Hold, Backlog or Archived. Move it when it\'s obvious from what Joe said; ask first if it\'s a guess. Tell him what moved.'),
+        hold_order: { type: 'integer', description: 'Optional, On Hold projects only: its place in the order Joe wants to pick them up. 1 = Pick This Up Next (the others shift down), 0 = no place.' },
         sector: s('Optional: the project\'s sector (Builds, Liftoff, Personal or Money; old names work too). Leave it out unless Joe said which sector it belongs to. Projects with none count as Builds.'),
         parent: s('Optional: the parent project\'s name or slug when this is a sub-project (e.g. "build-screen" for Pocket). Two levels at most. "" makes it top level again. Only set it after Joe confirmed which project is the parent.'),
         timeline: { type: 'array', description: 'Optional: dated milestones for this project (Threads shows them in its Timeline tile). Merged with what Threads has by text: send only new or changed ones; {text, remove: true} drops one. Only dates Joe gave you.', items: { type: 'object', properties: { text: s('Short milestone, e.g. "Phone fully set up"'), date: s('YYYY-MM-DD'), time: s('Optional HH:MM (24h)'), done: { type: 'boolean' }, remove: { type: 'boolean' } }, required: ['text'] } },
         current_chat: s('Title of the current session chat, e.g. "Bracket - Build 2".'),
+        chat_link: s('This chat\'s real link (https://claude.ai/chat/<id>). Send it whenever you send current_chat. Read it with read_conversation, conversation_id "current", max_turns 1. Never build or guess it.'),
         updates_in_chat: { type: 'integer', description: 'How many updates this build chat has had (about 10 means time for the next session chat).' },
         links: { type: 'object', description: 'Only URLs actually in the docs.', properties: { live: s('Live app URL'), github: s('GitHub repo URL'), vercel: s('Vercel project URL'), supabase: s('Supabase dashboard URL') } },
         docs: { type: 'object', properties: { scope: { type: 'boolean' }, log: { type: 'boolean' }, carryover: { type: 'boolean' } } },
@@ -71,13 +75,14 @@ const TOOLS = [
   {
     name: 'threads_save_plan',
     title: 'Save a Plan to a Project',
-    description: 'Save an idea Joe wants to do later to a project\'s Plans list in Threads. Use it when Joe mentions an idea for a project and says it\'s for later (ask him first: working on it now, or saving it for later?). Plans show on the project page and go into the next build chat\'s handoff. One plan per call. Start with a short one-line summary (under 90 characters, it shows as the plan\'s line in Threads); add a second sentence only if it\'s needed.',
+    description: 'Save an idea Joe wants to do later to a project\'s Plans list in Threads. Use it when Joe mentions an idea for a project and says it\'s for later (ask him first: working on it now, or saving it for later?). Plans show on the project page and go into the next build chat\'s handoff. One plan per call. Always send a title of a few words: it\'s the only part Joe sees until he taps the plan.',
     inputSchema: {
       type: 'object',
-      required: ['project', 'text'],
+      required: ['project', 'title', 'text'],
       properties: {
         project: s('Project name or slug, e.g. "Rally".'),
-        text: s('The plan, one or two sentences (under 500 characters).'),
+        title: s('A few words, under 45 characters, starting with a verb, e.g. "Switch INC Pay Dates". No detail: that goes in text.'),
+        text: s('The detail, one or two sentences (under 500 characters).'),
         for_chat: s('Optional: which build chat it\'s for, e.g. "Rally - Build 4". Leave out to use the chat after the project\'s current one.'),
         chat_link: s('Optional: https://claude.ai/chat/<id> of the chat the idea came from.'),
       },
@@ -143,7 +148,7 @@ const TOOLS = [
   {
     name: 'threads_status',
     title: 'Read Threads Status',
-    description: 'Read where Joe\'s Builds projects stand in Threads: tier (Building, Shipped, On Hold, Backlog, Archived; Joe moves tiers himself in the app), status, latest build, deployed, now/next, current chat, gaps. Pass a project name for its details, saved plans, links, recent builds and chat links.',
+    description: 'Read where Joe\'s Builds projects stand in Threads: tier (Building, Shipped, On Hold, Backlog, Archived; with the On Hold order), status, latest build, deployed, now/next, current chat, gaps. Pass a project name for its details, saved plans, links, recent builds and chat links.',
     inputSchema: { type: 'object', properties: { project: s('Optional project name or slug.') } },
     annotations: { title: 'Read Threads Status', readOnlyHint: true, openWorldHint: false },
   },
@@ -151,8 +156,8 @@ const TOOLS = [
 
 const text = (obj, isError) => ({ content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1) }], ...(isError ? { isError: true } : {}) });
 
-async function callTool(name, args = {}) {
-  if (name === 'threads_status') return text(await status(args.project));
+async function callTool(name, args = {}, host = '') {
+  if (name === 'threads_status') return text({ ...(await status(args.project)), connector: { version: APP_VERSION, host } });
   if (name === 'threads_get_registry') return text(await getRegistry());
   if (name === 'threads_get_context') { const r = await getContext(args); return text(r.error || r, !!r.error); }
   if (name === 'threads_write_update') { const r = await writeUpdate(args); return text(r.error ? r.error : { ...r, note: `Saved as an AI Update on ${r.project} in Threads. Tell Joe in one line.` }, !!r.error); }
@@ -176,13 +181,17 @@ async function callTool(name, args = {}) {
     if (!p.last_activity) p.last_activity = new Date().toISOString();
     // Building Now (threads-36): only real build progress counts, not a tier move, a parent or a date.
     if (['build', 'build_n', 'deployed', 'now', 'next', 'current_chat', 'updates_in_chat', 'builds'].some((k) => k in args)) p.build_at = new Date().toISOString();
-    const tier = p.tier; delete p.tier;
-    const r = await applySync({ threads_sync: 2, kind: 'project', synced_at: new Date().toISOString(), projects: [p], chats: [] }, 'connector: build');
+    const tier = p.tier, rank = p.hold_order; delete p.tier; delete p.hold_order;
+    const chats = args.chat_link && args.current_chat ? [{ link: args.chat_link, title: args.current_chat, project: p.name, updated_at: new Date().toISOString() }] : [];
+    const r = await applySync({ threads_sync: 2, kind: 'project', synced_at: new Date().toISOString(), projects: [p], chats }, 'connector: build');
+    if (args.current_chat && await chatLinkMissing(p.slug || p.name)) r.chat_link_needed = `Threads has no link for "${args.current_chat}" yet, so Joe's Continue Build Chat button can't open it. Do this now: read_conversation with conversation_id "current" and max_turns 1, then call threads_update_project again with name, current_chat and chat_link set to the url it returned. Never build or guess a link.`;
     if (tier) {
       const m = await moveTier({ project: p.slug || p.name, tier });
       if (m.error) return text({ ok: true, ...r, tier_error: m.error }, false);
+      if (rank != null) Object.assign(r, await rankHold({ project: p.slug || p.name, rank }));
       return text({ ok: true, ...r, tier: m, note: m.unchanged ? `${m.project} is already in that tier.` : `Moved ${m.project} from ${m.from} to ${m.to}. Tell Joe in one line; Threads shows him an Undo.` });
     }
+    if (rank != null) Object.assign(r, await rankHold({ project: p.slug || p.name, rank }));
     // threads-71: every update hands back what's still waiting, so a chat can't miss the queue.
     const w = await pickUp(p.slug || p.name, args.current_chat);
     if (w && (args.current_chat || w.queued_changes.length)) return text({ ok: true, ...r, waiting: w, note: WAITING_NOTE });
@@ -191,7 +200,7 @@ async function callTool(name, args = {}) {
   return text(`Unknown tool: ${name}`, true);
 }
 
-async function handle(m) {
+async function handle(m, host) {
   const id = m?.id ?? null, method = m?.method;
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   const err = (code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
@@ -206,7 +215,7 @@ async function handle(m) {
     if (method === 'ping') return ok({});
     if (method === 'tools/list') return ok({ tools: TOOLS });
     if (method === 'tools/call') {
-      try { return ok(await callTool(m.params?.name, m.params?.arguments || {})); }
+      try { return ok(await callTool(m.params?.name, m.params?.arguments || {}, host)); }
       catch (e) { console.error(e); return ok(text(`Threads couldn't apply that: ${e.message}`, true)); }
     }
     if (method === 'resources/list') return ok({ resources: [] });
@@ -228,7 +237,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'Use POST.' }); }
   const msg = body(req);
   const list = Array.isArray(msg) ? msg : [msg];
-  const out = (await Promise.all(list.map(handle))).filter(Boolean);
+  const out = (await Promise.all(list.map((m) => handle(m, String(req.headers.host || ''))))).filter(Boolean);
   if (!out.length) return res.status(202).end();
   res.setHeader('Content-Type', 'application/json');
   return res.status(200).send(JSON.stringify(Array.isArray(msg) ? out : out[0]));

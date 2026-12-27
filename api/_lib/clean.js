@@ -6,6 +6,9 @@
 const str = (v, n) => String(v ?? '').trim().slice(0, n);
 const URLRE = /^https?:\/\//i;
 const OPRE = /^(https:\/\/(start|my)\.1password\.(com|ca|eu)\/|onepassword:\/\/)/i;
+const CHATRE = /^https:\/\/claude\.ai\/chat\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// threads-75: a change's short name (one line in the app) and who added it: app | shortcut | claude.
+const planExtra = (x) => ({ ...(str(x?.title, 60) ? { title: str(x.title, 60) } : {}), ...(['app', 'shortcut', 'claude'].includes(x?.by) ? { by: x.by } : {}) });
 const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 // Setup checks (threads-18): true = confirmed, false = missing, left out = not checked yet.
 const tri = (v) => (v === true || /^(yes|true|confirmed|ok|set)$/i.test(String(v ?? '')) ? true : v === false || /^(no|false|missing)$/i.test(String(v ?? '')) ? false : null);
@@ -56,9 +59,10 @@ export function cleanDoc(d) {
   // Plans (threads-27): ideas saved for a project's next build chat. Text only.
   if ('plans' in d) o.plans = list(d.plans, 50).map((x) => ({ id: str(x?.id, 40), text: str(x?.text, 4000), added: iso(x?.added) || null, ...(iso(x?.sent_at) ? { sent_at: iso(x.sent_at) } : {}), ...(x?.sent_to ? { sent_to: str(x.sent_to, 80) } : {}),
     for: str(x?.for, 80), from: /^https:\/\/claude\.ai\/chat\/[0-9a-f-]{36}$/i.test(str(x?.from, 80)) ? str(x.from, 80) : '',
-    ...(x?.queued ? { queued: true } : {}) })).filter((x) => x.id && x.text); // queued (threads-58): a Change Queue item
+    ...planExtra(x), ...(x?.queued ? { queued: true } : {}) })).filter((x) => x.id && x.text); // queued (threads-58): a Change Queue item
   // threads-71: queued changes and plans a chat checked off, kept so they can be put back.
-  if (Array.isArray(d.queue_done)) o.queue_done = list(d.queue_done, 30).map((x) => ({ id: str(x?.id, 40), text: str(x?.text, 4000), added: iso(x?.added) || null, at: iso(x?.at) || null, build: str(x?.build, 60), ...(x?.queued ? { queued: true } : {}) })).filter((x) => x.id && x.text);
+  if (Array.isArray(d.queue_done)) o.queue_done = list(d.queue_done, 30).map((x) => ({ id: str(x?.id, 40), text: str(x?.text, 4000), added: iso(x?.added) || null, at: iso(x?.at) || null, build: str(x?.build, 60), ...planExtra(x), ...(x?.queued ? { queued: true } : {}) })).filter((x) => x.id && x.text);
+  if (+d.hold_rank > 0) o.hold_rank = Math.min(99, Math.round(+d.hold_rank)); // threads-75: order inside On Hold (1 = pick this up next)
   if (iso(d.queue_snooze)) o.queue_snooze = iso(d.queue_snooze); // threads-65: "Not Yet" on the Home queue check
   // Change Queue (threads-58): when a build chat last used the queue.
   if (d.queue_used && typeof d.queue_used === 'object' && iso(d.queue_used.at)) o.queue_used = { at: iso(d.queue_used.at), n: Math.max(0, Math.min(50, +d.queue_used.n || 0)), build: str(d.queue_used.build, 60), by: str(d.queue_used.by, 20) };
@@ -107,6 +111,8 @@ function cleanSync(x) {
   if ('next_done_at' in x) o.next_done_at = iso(x.next_done_at);
   if ('next_done_text' in x) o.next_done_text = str(x.next_done_text, 400);
   if ('current_chat' in x) o.current_chat = str(x.current_chat, 80);
+  if (CHATRE.test(str(x.chat_url, 80))) o.chat_url = str(x.chat_url, 80); // threads-75: the current chat's real link
+  if (+x.chat_n > 0) o.chat_n = int(x.chat_n, 999); // highest "Build N" chat so far
   if ('updates_in_chat' in x) o.updates_in_chat = int(x.updates_in_chat, 99);
   if ('is_new' in x) o.is_new = !!x.is_new;
   if ('docs' in x && x.docs && typeof x.docs === 'object') o.docs = { scope: !!x.docs.scope, log: !!x.docs.log, carryover: !!x.docs.carryover };

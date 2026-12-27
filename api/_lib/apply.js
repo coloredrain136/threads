@@ -81,6 +81,7 @@ function syncPatch(p, kind, at) {
   if ('deployed' in p) sy.deployed = p.deployed === null ? null : !!p.deployed;
   if ('last_activity' in p) sy.last_activity = isoOr(p.last_activity);
   if ('build_at' in p) sy.build_at = isoOr(p.build_at); // threads-36: only the connector's update_project sends it
+  if (p.chat_link && chatIdFrom(p.chat_link)) sy.chat_url = `https://claude.ai/chat/${chatIdFrom(p.chat_link)}`; // threads-75: only a real link the chat read, never a guess
   if (Array.isArray(p.timeline)) patch.timeline_in = p.timeline.slice(0, 30); // merged in applySync (threads-36)
   if ('updates_in_chat' in p) sy.updates_in_chat = Number.isFinite(+p.updates_in_chat) ? Math.max(0, Math.round(+p.updates_in_chat)) : null;
   if (p.docs && typeof p.docs === 'object') sy.docs = { scope: !!p.docs.scope, log: !!p.docs.log, carryover: !!p.docs.carryover };
@@ -109,6 +110,16 @@ export function keepDone(sy, old, oldNext, patch, at) {
   const next = 'next' in patch ? patch.next : oldNext;
   if ('next' in patch && String(patch.next || '') !== String(oldNext || '')) sy.next_since = at;
   if (sy.next_owner === 'joe' && old.next_owner === 'claude' && old.next_done_text && String(next || '') === old.next_done_text) sy.next_owner = 'claude';
+  return sy;
+}
+
+// threads-75: a new current chat drops the old chat's link (never open the wrong chat), and the highest "Build N" is
+// remembered, so a chat with another name ("Section 4 - Threads") doesn't restart the count.
+const buildNo = (t) => { const m = String(t || '').match(/build\s*(\d+)\s*$/i); return m ? +m[1] : 0; };
+export function chatRules(sy, old, sent) {
+  if (sent.current_chat && String(sent.current_chat) !== String(old.current_chat || '') && !sent.chat_url) delete sy.chat_url;
+  const n = Math.max(+old.chat_n || 0, buildNo(old.current_chat), buildNo(sy.current_chat));
+  if (n) sy.chat_n = n;
   return sy;
 }
 
@@ -250,6 +261,7 @@ export async function applySync(j, source = 'connector') {
     const sy = { ...old, ...u.sy };
     if (u.sy.builds) sy.builds = mergeBuilds(old.builds, u.sy.builds);
     if (u.isNew) sy.is_new = true;
+    chatRules(sy, old, u.sy); // same rule in index.html applySync
     keepDone(sy, old, docOf(u.s).next, u.patch, at); // Your Move (threads-26); same rule in index.html applySync
     d.sync = sy; d.updated_at = nowISO();
     const clean = cleanDoc(d);
@@ -289,26 +301,25 @@ export function findProject(projects, project) {
 
 // Plans (threads-27): save an idea to a project's Plans list for its next build chat.
 // "for" defaults to the next session chat after the project's current one (e.g. "Rally - Build 4").
-export function nextChatName(s) {
-  const cur = String(docOf(s).sync?.current_chat || '');
-  const m = cur.match(/build\s*(\d+)\s*$/i);
-  return `${s.name} - Build ${m ? +m[1] + 1 : 1}`;
+export function nextChatName(s, chats = []) {
+  const sy = docOf(s).sync || {}, mine = chats.filter((c) => c.section_id === s.id).map((c) => buildNo(c.name));
+  return `${s.name} - Build ${Math.max(0, +sy.chat_n || 0, buildNo(sy.current_chat), ...mine) + 1}`;
 }
-export async function savePlan({ project, text, for_chat, chat_link } = {}) {
-  const t = str(text, 500);
+export async function savePlan({ project, title, text, for_chat, chat_link } = {}) {
+  const t = str(text, 500), short = str(title, 60);
   if (!project || !t) throw bad('project and text are required.');
-  const { sections } = await loadAll();
+  const { sections, chats } = await loadAll();
   const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s));
   const s = findProject(projects, project);
   if (!s) return { error: `No project called "${project}". Projects: ${projects.map((x) => x.name).join(', ')}` };
   const d = { ...docOf(s) }, plans = Array.isArray(d.plans) ? [...d.plans] : [];
   if (plans.some((p) => String(p.text).toLowerCase() === t.toLowerCase())) return { ok: true, project: s.name, duplicate: true, plans: plans.length };
   const id = chatIdFrom(chat_link);
-  const plan = { id: uid(), text: t, added: nowISO(), for: str(for_chat, 80) || nextChatName(s), from: id ? `https://claude.ai/chat/${id}` : '' };
+  const plan = { id: uid(), ...(short ? { title: short } : {}), text: t, by: 'claude', added: nowISO(), for: str(for_chat, 80) || nextChatName(s, chats), from: id ? `https://claude.ai/chat/${id}` : '' };
   plans.push(plan);
   d.plans = plans; d.updated_at = nowISO();
   await q(db().from(T.sections).update({ doc: cleanDoc(d) }).eq('id', s.id));
-  return { ok: true, project: s.name, saved: plan.text, for: plan.for, plans: plans.length };
+  return { ok: true, project: s.name, saved: plan.title || plan.text, for: plan.for, plans: plans.length };
 }
 
 // Change Queue (threads-61): the "Build Change" shortcut adds one queued change (no AI).
@@ -338,12 +349,12 @@ export function matchSpoken(projects, said) {
 export async function queueChange({ project, text } = {}) {
   const t = str(text, 4000); // threads-65: long voice memos fit
   if (!project || !t) throw bad('project and text are required.');
-  const { sections } = await loadAll();
+  const { sections, chats } = await loadAll();
   const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s));
   const s = findProject(projects, project) || matchSpoken(projects, project);
   if (!s) return { error: `No project called "${project}".` };
   const d = { ...docOf(s) }, plans = Array.isArray(d.plans) ? [...d.plans] : [];
-  plans.push({ id: uid(), text: t, added: nowISO(), for: nextChatName(s), from: '', queued: true });
+  plans.push({ id: uid(), text: t, by: 'shortcut', added: nowISO(), for: nextChatName(s, chats), from: '', queued: true });
   d.plans = plans; d.updated_at = nowISO();
   await q(db().from(T.sections).update({ doc: cleanDoc(d) }).eq('id', s.id));
   return { ok: true, project: s.name, queued: plans.filter((p) => p.queued).length };
@@ -370,7 +381,7 @@ export async function clearQueue({ project, ids, build } = {}) {
   if (!gone.length) return { ok: true, project: s.name, cleared: 0, ...left(plans) };
   const at = nowISO(), used = gone.filter((p) => p.queued).length;
   d.plans = plans.filter((p) => !gone.includes(p));
-  d.queue_done = [...gone.map((p) => ({ id: p.id, text: p.text, added: p.added, at, build: str(build, 60), ...(p.queued ? { queued: true } : {}) })), ...(Array.isArray(d.queue_done) ? d.queue_done : [])].slice(0, 30);
+  d.queue_done = [...gone.map((p) => ({ id: p.id, ...(p.title ? { title: p.title } : {}), text: p.text, added: p.added, at, build: str(build, 60), ...(p.title ? { title: p.title } : {}), ...(p.by ? { by: p.by } : {}), ...(p.queued ? { queued: true } : {}) })), ...(Array.isArray(d.queue_done) ? d.queue_done : [])].slice(0, 30);
   if (used) d.queue_used = { at, n: used, build: str(build, 60), by: 'claude' };
   d.updated_at = at;
   await q(db().from(T.sections).update({ doc: cleanDoc(d) }).eq('id', s.id));
@@ -379,8 +390,8 @@ export async function clearQueue({ project, ids, build } = {}) {
 
 // threads-71: what's waiting on a project, handed to every chat that touches it so nothing sits there unseen.
 export const waitingOf = (d) => ({
-  queued_changes: (d.plans || []).filter((p) => p.queued).map((p) => ({ id: p.id, text: p.text, added: p.added, ...(p.sent_to ? { picked_up_by: p.sent_to } : {}) })),
-  plans: (d.plans || []).filter((p) => !p.queued).map((p) => ({ id: p.id, text: p.text, for: p.for, added: p.added })),
+  queued_changes: (d.plans || []).filter((p) => p.queued).map((p) => ({ id: p.id, ...(p.title ? { title: p.title } : {}), text: p.text, added: p.added, ...(p.sent_to ? { picked_up_by: p.sent_to } : {}) })),
+  plans: (d.plans || []).filter((p) => !p.queued).map((p) => ({ id: p.id, ...(p.title ? { title: p.title } : {}), text: p.text, for: p.for, added: p.added })),
 });
 export const WAITING_NOTE = 'CHECK THIS BEFORE NEW WORK. queued_changes: tell Joe what is queued in one short line, then add them to this chat\'s scope (scope chat) or to the current build (build chat) unless he says otherwise; if one is garbled or unclear, ask him about that one. plans: ideas for later; name the ones that fit what he is asking for and offer to include them. When an item has shipped (or, in a scope chat, is written into the scope doc), or Joe drops it, call threads_clear_queue with its id so it never sits here twice.';
 // A chat started on this project: mark its queue as picked up by that chat, and return what's waiting.
@@ -413,8 +424,31 @@ export async function moveTier({ project, tier } = {}) {
   const from = normTier(s.status);
   if (from === t) return { project: s.name, tier: t, unchanged: true };
   const at = nowISO(), d = { ...docOf(s), tier_moved: { from, to: t, at } };
+  delete d.hold_rank; // the On Hold order only counts while it's On Hold
   await q(db().from(T.sections).update({ status: t, position: Math.max(0, ...projects.map((x) => x.position || 0)) + 1, activated_at: at, archived_at: null, doc: cleanDoc(d) }).eq('id', s.id));
   return { project: s.name, from, to: t };
+}
+
+// threads-75: On Hold order. rank 1 = Pick This Up Next; the others shift down. 0 takes it out of the order.
+export async function rankHold({ project, rank } = {}) {
+  const { sections } = await loadAll();
+  const projects = sections.filter((s) => !s.parent_id && !s.is_inbox && !sysOf(s)), s = findProject(projects, project);
+  if (!s) return { error: `No project called "${project}".` };
+  if (normTier(s.status) !== 'hold') return { error: `${s.name} isn't On Hold, so it has no place in that order.` };
+  const list = projects.filter((x) => x !== s && normTier(x.status) === 'hold' && +docOf(x).hold_rank > 0).sort((a, b) => docOf(a).hold_rank - docOf(b).hold_rank);
+  const r = Math.round(+rank) || 0;
+  if (r > 0) list.splice(Math.min(r, list.length + 1) - 1, 0, s);
+  const save = async (x, n) => { const d = { ...docOf(x) }; if ((+d.hold_rank || 0) === n) return; if (n) d.hold_rank = n; else delete d.hold_rank; await q(db().from(T.sections).update({ doc: cleanDoc(d) }).eq('id', x.id)); };
+  if (r <= 0) await save(s, 0);
+  for (let i = 0; i < list.length; i++) await save(list[i], i + 1);
+  return { on_hold_order: list.map((x, i) => `${i + 1}. ${x.name}`) };
+}
+// threads-75: does this project's current chat have its real link yet?
+export async function chatLinkMissing(project) {
+  const { sections, chats } = await loadAll();
+  const s = findProject(sections.filter((x) => !x.parent_id && !x.is_inbox && !sysOf(x)), project), sy = docOf(s).sync || {};
+  if (!s || !sy.current_chat || sy.chat_url) return false;
+  return !chats.some((c) => c.section_id === s.id && c.chat_uuid && String(c.name).toLowerCase() === String(sy.current_chat).toLowerCase());
 }
 
 // Short read-only view for Claude: where every project stands (no secrets live in Threads anyway).
@@ -426,7 +460,7 @@ export async function status(projectName) {
   const brief = (s) => {
     const d = docOf(s), sy = d.sync || {};
     return { name: s.name, slug: slugOf(s), tier: normTier(s.status), status: d.status || null, build: sy.build || null, deployed: sy.deployed ?? null,
-      now: d.now || null, next: d.next || null, next_owner: sy.next_owner || null, current_chat: sy.current_chat || null, updates_in_chat: sy.updates_in_chat ?? null,
+      now: d.now || null, next: d.next || null, next_owner: sy.next_owner || null, current_chat: sy.current_chat || null, ...(sy.chat_url ? { chat_link: sy.chat_url } : {}), ...(d.hold_rank ? { on_hold_order: d.hold_rank } : {}), updates_in_chat: sy.updates_in_chat ?? null,
       synced_at: sy.synced_at || null, sector: secName(s), ...((docOf(s).ai_updates || []).some((u) => !u.picked) ? { ai_updates_waiting: (docOf(s).ai_updates || []).filter((u) => !u.picked).length } : {}), ...(docOf(s).aliases?.length ? { aliases: docOf(s).aliases } : {}), gaps: (sy.gaps || []).map((g) => g.text), plans: (d.plans || []).filter((p) => !p.queued).length, ...((d.plans || []).some((p) => p.queued) ? { queued_changes: (d.plans || []).filter((p) => p.queued).length } : {}),
       ...(d.parent ? { parent: d.parent } : {}), ...(projects.some((x) => docOf(x).parent === slugOf(s)) ? { sub_projects: projects.filter((x) => docOf(x).parent === slugOf(s)).map((x) => x.name) } : {}) };
   };
