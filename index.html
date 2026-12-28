@@ -651,6 +651,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .toast.bad{color:var(--danger)}
 
 /* login */
+.vh{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
 .login{min-height:80vh;display:grid;place-items:center;padding:20px}
 .login form{width:100%;max-width:360px;border-radius:16px;padding:28px 22px;display:grid;gap:12px;text-align:center}
 .login h1{font-size:30px;font-weight:760;letter-spacing:-.02em}
@@ -1391,7 +1392,7 @@ html[data-duo] .main,.main .pg{touch-action:pan-y}
 <div class="dock" id="dock" aria-hidden="true"><span class="bin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><rect x="3" y="4" width="18" height="5" rx="1.5"/></g><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span><span class="t1">Drop here to archive</span><span class="t2">Let go to archive</span></div>
 <script>
 // ---------- version ----------
-const APP_VERSION = 'threads-77'; // bump with version.json and api/_lib/version.js
+const APP_VERSION = 'threads-78'; // bump with version.json and api/_lib/version.js
 
 // ---------- icons ----------
 const ICON = {
@@ -4516,7 +4517,8 @@ function markOpened(id) {
 function renderLogin() {
   $('#app').innerHTML = `<div class="login"><form class="glass" id="login-form">
     <h1>Threads</h1><p>Enter your passcode. You only do this once per device.</p>
-    <input class="inp" id="pass" type="password" autocomplete="current-password" placeholder="Passcode">
+    <input class="vh" type="text" name="username" autocomplete="username" value="Threads" readonly tabindex="-1" aria-hidden="true">
+    <input class="inp" id="pass" style="font-size:16px" name="password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Passcode" aria-label="Passcode">
     <button class="btn" type="submit">Sign in</button><p class="err" id="login-err"></p></form></div>`;
 }
 async function login(e) {
